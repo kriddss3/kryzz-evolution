@@ -123,16 +123,62 @@ function InspectZip($zip,$dest,[bool]$create){
 }
 function Smoke($v){
   $found=@(& "$env:SystemRoot\System32\where.exe" kryzz)
-  if(!$found -or $found[0] -ne $launcher){throw "CMD command shadowed by $($found[0])"}
+  if(!$found -or $found[0] -ne $launcher){Masked $found[0]}
   $cli=(& "$env:SystemRoot\System32\cmd.exe" /d /c 'kryzz --version'|Out-String).Trim()
   if($LASTEXITCODE -or $cli -ne "kryzz v$v"){throw "CLI mismatch $cli"}
   $gui=(& "$env:SystemRoot\System32\cmd.exe" /d /c 'kryzz desktop --version'|Out-String).Trim()
   if($LASTEXITCODE -or $gui -ne "opencode-rune $v (stable)"){throw "Desktop mismatch $gui"}
-  Write-Host "$cli and $gui verified. Use kryzz desktop to launch."
+  Write-Host "$cli and $gui verified at $launcher. Use kryzz desktop to launch."
+  Write-Host "Old console still shows 0.3? Run where.exe kryzz and ""$launcher"" --version. Sign out and back in if a parent shell retains the old PATH."
+}
+function PathKey([string]$value){
+  [Environment]::ExpandEnvironmentVariables($value.Trim().Trim('"')).Replace('/','\').TrimEnd('\')
+}
+function PortableBin {
+  $proofRoot=Join-Path $env:LOCALAPPDATA 'KryzzPortable'
+  $priorBin="$proofRoot\bin"
+  $priorExe="$priorBin\kryzz.exe"
+  foreach($path in @($proofRoot,$priorBin,$priorExe,"$proofRoot\active")){RejectLink $path}
+  if(!(Test-Path -LiteralPath $priorExe -PathType Leaf) -or !(Test-Path -LiteralPath "$proofRoot\active" -PathType Leaf)){return}
+  if((HashFile $priorExe) -ne 'ea281ebcf0fd3948113080625d7078f9d4fc951ccfeafe83ac2e79b21d268f55'){return}
+  if([IO.File]::ReadAllText("$proofRoot\active") -cne '2-a20c42f1796ebf3fc5e433a5c11060a676db2416e1f8499e5d99755bd6ccd7c4'){return}
+  if(@(Get-ChildItem -LiteralPath $priorBin -Force).Count -ne 1){throw "Extra files in $priorBin. Review this PATH entry before migration."}
+  return $priorBin
+}
+function LegacyBin {
+  $legacyRoot=Join-Path $env:LOCALAPPDATA 'KryzzEvolution'
+  $legacyBin="$legacyRoot\bin"
+  $legacyExe="$legacyBin\kryzz.exe"
+  foreach($path in @($legacyRoot,$legacyBin,$legacyExe)){RejectLink $path}
+  if(!(Test-Path -LiteralPath $legacyExe -PathType Leaf)){return}
+  if((HashFile $legacyExe) -ne '768ebdf9b129517d27c07cf8bb73e6b6fb1f21fd2dd18faf620b200d842cf74e'){
+    Write-Host "Unrecognized launcher at $legacyExe. Keeping its PATH entry behind stable."
+    return
+  }
+  foreach($file in Get-ChildItem -Force -LiteralPath $legacyBin){
+    RejectLink $file.FullName
+    if($file.PSIsContainer -or $file.Name -notin 'kryzz.exe','kryzz-desktop.exe','kryzz-desktop.version'){throw "Review extra files in $legacyBin before migration."}
+    if($file.Name -eq 'kryzz-desktop.exe' -and (HashFile $file.FullName) -ne '0fc77648ca1cdf85dc1732047d006a5e1eefd226da73478305db9318f0ccbeee'){throw 'Unexpected legacy desktop launcher. No PATH change.'}
+  }
+  return $legacyBin
+}
+function UpdatedPath([string]$raw,[string]$portable,[string]$legacy){
+  $keep=foreach($entry in ($raw -split ';')){
+    $key=PathKey $entry
+    if($key -eq (PathKey $bin)){continue}
+    if($portable -and $key -eq (PathKey $portable)){continue}
+    if($legacy -and $key -eq (PathKey $legacy)){continue}
+    $entry
+  }
+  if(!$raw){return $bin}
+  return (@($bin)+@($keep | Where-Object {$null -ne $_})) -join ';'
+}
+function Masked([string]$first){
+  throw "Kryzz is masked by [$first]. Run where.exe kryzz and doskey /macros in CMD. Leave any folder containing a conflicting launcher and check machine PATH. No activation. For an existing verified installation use ""$launcher"" --version."
 }
 # Begin Windows transaction
 if([Environment]::OSVersion.Platform -ne 'Win32NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64'){throw 'Requires 64-bit Windows CMD'}
-if(@(& "$env:SystemRoot\System32\doskey.exe" /macros:cmd.exe) -match '^kryzz='){throw 'A DOSKEY macro masks kryzz'}
+if(@(& "$env:SystemRoot\System32\doskey.exe" /macros:cmd.exe) -match '^kryzz='){Masked 'DOSKEY macro'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 foreach($p in @($root,$active,$previous,$bin,$launcher,"$root\versions","$root\cache","$root\high","$root\lock","$root\launcher.sha")){RejectLink $p}
 [IO.Directory]::CreateDirectory($root)|Out-Null
@@ -166,6 +212,10 @@ try{
     $cache="$root\cache\$id"
     RejectLink $cache
   }
+  $portable=PortableBin
+  $legacy=LegacyBin
+  if($legacy){Write-Host "Detaching the verified 0.3 launcher directory $legacy from user PATH. No files deleted."}
+  if($portable){Write-Host "Removing only verified 1.0 entry $portable from user PATH. Portable files and profiles remain available."}
   Write-Host "Current $old. Selected Kryzz $($item.version) for $root. User PATH will prefer $bin."
   Write-Host "Fetches a pinned GitHub CLI verifier and the verified package from GitHub when uncached. Windows binaries are not Authenticode signed."
   if((Read-Host 'Type YES to proceed') -cne 'YES'){throw 'Cancelled'}
@@ -215,12 +265,13 @@ try{
   $reg=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment',$true)
   $user=$reg.GetValue('Path','',[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
   $kind=if($reg.GetValueNames() -contains 'Path'){$reg.GetValueKind('Path')}else{[Microsoft.Win32.RegistryValueKind]::ExpandString}
-  $future=(@($bin)+@($user -split ';'|Where-Object {$_ -ne $bin})) -join ';'
+  $future=UpdatedPath $user $portable $legacy
   $session=$env:Path
   $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::ExpandEnvironmentVariables($future)
   $first=@(& "$env:SystemRoot\System32\where.exe" kryzz)[0]
-  $env:Path="$bin;$session"
-  if($first -ne $launcher){throw "Machine PATH or working folder masks Kryzz at $first"}
+  $env:Path=UpdatedPath $session $portable $legacy
+  if($first -ne $launcher){Masked $first}
+  if($reg.GetValue('Path','',[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -cne $user){throw 'User PATH changed concurrently. Retry from a fresh CMD.'}
   $changed=$old -ne $id
   if($changed){Put $active $id $previous}
   try{
@@ -234,6 +285,7 @@ try{
     throw
   }
 }finally{
+  if($reg){$reg.Dispose()}
   $lock.Dispose()
   if(Test-Path -LiteralPath $work){Remove-Item -LiteralPath $work -Recurse -Force}
 }

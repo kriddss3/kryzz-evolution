@@ -43,7 +43,20 @@ jobs:
           sparse-checkout: |
             kryzz-ci
             kryzz-gate
+            kryzz-stable
             integration
+      - name: Check packaging paths and parse installer scripts before compilation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          foreach($name in 'Launch.cs','setup.ps1.in','verify.ps1','portable.ps1','rehearse.ps1','prompt.py'){
+            if(!(Test-Path -LiteralPath (Join-Path 'kryzz-ci' $name) -PathType Leaf)){throw "Missing $name"}
+          }
+          foreach($p in (Get-ChildItem kryzz-ci,kryzz-stable -File | Where-Object {$_.Name -match '\.ps1(\.in)?$'})){
+            $errors=$null
+            $null=[Management.Automation.Language.Parser]::ParseFile($p.FullName,[ref]$null,[ref]$errors)
+            if($errors.Count){throw "$p $errors"}
+          }
       - id: intent
         env:
           DISPATCH_MANIFEST: ${{ inputs.manifest_sha256 }}
@@ -53,6 +66,11 @@ jobs:
         env:
           REVIEW: ${{ steps.intent.outputs.manifest }}
         run: python kryzz-ci/prepare.py review
+      - name: Require the new version and nonconflicting serial
+        env:
+          VERSION: ${{ steps.review.outputs.version }}
+          SERIAL: ${{ steps.review.outputs.serial }}
+        run: test "$VERSION" = 1.1.0 && test "$SERIAL" = 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: reviewed-${{ github.run_attempt }}
@@ -225,7 +243,9 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          sparse-checkout: kryzz-ci
+          sparse-checkout: |
+            kryzz-ci
+            kryzz-stable
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: reviewed-${{ github.run_attempt }}
@@ -301,7 +321,9 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          sparse-checkout: kryzz-stable
+          sparse-checkout: |
+            kryzz-stable
+            kryzz-ci
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: stable-pair-${{ github.run_attempt }}

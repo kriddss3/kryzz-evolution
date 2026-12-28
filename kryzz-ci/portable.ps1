@@ -26,7 +26,7 @@ function New-Portable([string]$Stage,[string]$Zip,[string]$Launcher,[string]$Ver
   $bytes=[Text.Encoding]::ASCII.GetBytes(($meta|ConvertTo-Json -Depth 8 -Compress))
   $sig=$Key.SignData($bytes,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)
   $envBytes=[Text.Encoding]::ASCII.GetBytes((@{payload=[Convert]::ToBase64String($bytes);signature=[Convert]::ToBase64String($sig)}|ConvertTo-Json -Compress))
-  $template=[IO.File]::ReadAllText("$PSScriptRoot/setup.ps1.in")
+  $template=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'setup.ps1.in'))
   $code=$template.Replace('@EXE@',[Convert]::ToBase64String([IO.File]::ReadAllBytes($Launcher))).Replace('@RSA@',[Convert]::ToBase64String($Key.ExportParameters($false).Modulus))
   # Sign the source revision and embed the signed manifest. Only the SHA-pinned
   # CMD launcher supplies the later immutable Git commit containing these parts.
