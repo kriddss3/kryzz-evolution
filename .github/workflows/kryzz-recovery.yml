@@ -1,0 +1,158 @@
+name: Kryzz pinned Windows packaging recovery
+on:
+  push:
+    branches: [ci/kryzz-recovery]
+    paths: [.github/workflows/kryzz-recovery.yml]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: kryzz-recovery-52363753177
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: github.repository == 'kriddss3/kryzz-evolution' && github.repository_id == '1515047429' && github.event.repository.private == false && github.ref == 'refs/heads/ci/kryzz-recovery' && startsWith(github.event.head_commit.message, 'Kryzz recover 52363753177 5482dd15')
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      SOURCE: 5482dd155a5eb762c0efcfffcbbe289e249b47bd
+      TREE: 13df07f0b61152c0396acd76f65f21327e7154f7
+      EXPECTED: 356f407ab8c3af1666bc329a57a9633cb071691cfe0eadda30062ab5380c61ae
+      CLI_SHA: 33137B46CC2F428474CB0F7549549BC05A8DA63C166F3AAD06266F49ED11E0FA
+      NATIVE_SHA: D7FD73A983526E285946DA34EEEAA34B6B7DE861584DF3E62277170F66394941
+      VERSION: '1.0.0'
+      SERIAL: '2'
+      KRYZZ_ATTEST: 'false'
+      OPENCODE_DISABLE_AUTOUPDATE: '1'
+      OPENCODE_DISABLE_MODELS_FETCH: '1'
+      OPENCODE_DISABLE_FREE_MODELS: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 5482dd155a5eb762c0efcfffcbbe289e249b47bd
+          persist-credentials: false
+          sparse-checkout: |
+            kryzz-ci
+            integration
+      - name: Authenticate original attempt, job results, tree and archived inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python {0}
+        run: |
+          import os,sys,json,subprocess,zipfile,hashlib,shutil
+          from pathlib import Path
+          def require(ok,msg):
+              if not ok:raise RuntimeError(msg)
+          def api(route):
+              return json.loads(subprocess.check_output(['gh','api','repos/kriddss3/kryzz-evolution/actions/'+route]))
+          def sha(file):
+              with open(file,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          run=52363753177
+          src=os.environ['SOURCE']
+          branch='ci/kryzz-windows'
+          require(subprocess.check_output(['git','rev-parse','HEAD']).decode().strip()==src,'checkout')
+          event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+          require(event['head_commit']['message'].splitlines()[0]=='Kryzz recover 52363753177 5482dd15','subject')
+          base=f'runs/{run}/attempts/1'
+          r=api(base)
+          require((r['id'],r['workflow_id'],r['name'],r['event'],r['head_sha'],r['head_branch'],r['run_attempt'],r['status'],r['conclusion'])==(run,471966179,'Kryzz Windows proof','push',src,branch,1,'completed','failure'),'original run')
+          for k in ['repository','head_repository']:
+              require(r[k]['id']==1515047429 and not r[k]['private'] and r[k]['full_name']=='kriddss3/kryzz-evolution',k)
+          jobs=api(base+'/jobs?per_page=100')['jobs']
+          expected={"review":[161962099239,"success"],"web":[161962266291,"success"],"native":[161962266316,"success"],"cli":[161978090872,"success"],"verify":[161991962893,"failure"],"stable-test":[161992416795,"skipped"],"provenance":[161992417224,"skipped"]}
+          require(len(jobs)==len(expected) and {j['name']:[j['id'],j['conclusion']] for j in jobs}==expected,'job identities')
+          for j in jobs:
+              require(j['run_id']==run and j['head_sha']==src and j['run_attempt']==1 and j['status']=='completed',j['name'])
+              if j['name']=='verify':
+                  require([s['name'] for s in j['steps'] if s['conclusion']=='failure']==['Run ./kryzz-ci/verify.ps1'],'unexpected failed step')
+          print('Validated original attempt',expected,flush=True)
+          log=subprocess.check_output(['gh','api','repos/kriddss3/kryzz-evolution/actions/jobs/161962099239/logs'])
+          for line in ['tree '+os.environ['TREE'],'digest '+os.environ['EXPECTED']]:
+              require(any(s.endswith(b' '+line.encode()) for s in log.splitlines()),line)
+          records=[
+              (18082806226,'native-1','9d9b69e5a8b30e1d7987e96d1dd2fa6e2dae6a60c5a446ecd530e33f9b96bbb0','native.zip','NATIVE_SHA'),
+              (18081151917,'cli-1','132fe6bd50fd6710971c8f65905bb52eb179475800e27a9d370febc955348575','opencode-cli.exe','CLI_SHA'),
+              (18077963990,'reviewed-1','b48281476e195e4edcda7c185b27b2b1021cadfb12a8bc3fd6a5adf7e61b306b','reviewed.zip','EXPECTED'),
+          ]
+          for aid,name,digest,inner,key in records:
+              a=api(f'artifacts/{aid}')
+              w=a['workflow_run']
+              require((a['id'],a['name'],a['digest'],a['expired'])==(aid,name,'sha256:'+digest,False),name)
+              require((w['id'],w['head_repository_id'],w['repository_id'],w['head_sha'],w['head_branch'])==(run,1515047429,1515047429,src,branch),'artifact run identity')
+              outer=Path(os.environ['RUNNER_TEMP'])/f'{aid}.zip'
+              with outer.open('xb') as f:
+                  subprocess.run(['gh','api',f'repos/kriddss3/kryzz-evolution/actions/artifacts/{aid}/zip'],stdout=f,check=True,timeout=240)
+              require(outer.stat().st_size==a['size_in_bytes'] and sha(outer)==digest,'outer '+name)
+              with zipfile.ZipFile(outer) as z:
+                  require(z.namelist()==[inner],str(z.namelist()))
+                  with z.open(inner) as incoming,open(inner,'xb') as dest:shutil.copyfileobj(incoming,dest)
+              require(sha(inner)==os.environ[key].lower(),'inner '+name)
+              print('Verified',name,aid,digest,inner,sha(inner),flush=True)
+          with zipfile.ZipFile('reviewed.zip') as z:
+              require(sorted(z.namelist())==['combined.patch','manifest.json'],'review entries')
+              manifest=z.read('manifest.json')
+              require(hashlib.sha256(manifest).hexdigest()=='287558c4308bab9aa402c6f2e9b14868eb8f4088eba0c30bfed4399bd8d89a18','review manifest')
+              require(json.loads(manifest)==dict(upstream='e78283a2217c8c7501c5b45a4687ab1781f8e8c2',serial='2',version='1.0.0',patches={'combined.patch':hashlib.sha256(z.read('combined.patch')).hexdigest()}),'review metadata')
+              for n in z.namelist():
+                  blob=subprocess.check_output(['git','show','HEAD:integration/'+n])
+                  require(blob==z.read(n),'source mismatch '+n)
+          Path('origin.json').write_text(json.dumps(dict(run=run,attempt=1,source=src,workflow=r['path'],jobs=expected,tree=os.environ['TREE'],inputs=[dict(id=i,name=n,archive=h,file=f,sha256=os.environ[k]) for i,n,h,f,k in records],packaging=os.environ['GITHUB_SHA'],recovery=os.environ['GITHUB_RUN_ID']),indent=2))
+      - name: Resolve launcher source and isolate compiler output from CMD lookup
+        shell: python {0}
+        run: |
+          from pathlib import Path
+          p=Path('kryzz-ci/verify.ps1')
+          s=p.read_text(encoding='utf-8-sig')
+          def replace(old,new,count=1):
+              global s
+              if s.count(old)!=count:raise ValueError((old,s.count(old)))
+              s=s.replace(old,new)
+          replace('$env:GITHUB_SHA','$env:SOURCE',4)
+          replace('$work=$pwd.Path',r'''$work=$pwd.Path
+          $ci=(Resolve-Path -LiteralPath (Join-Path $work 'kryzz-ci')).ProviderPath
+          $cs=(Resolve-Path -LiteralPath (Join-Path $ci 'Launch.cs')).ProviderPath
+          $launcher=Join-Path $ci 'kryzz.exe'
+          if(Test-Path -LiteralPath "$work\kryzz.exe"){throw 'Unexpected launcher in test directory'}''')
+          replace('/out:kryzz.exe "$PSScriptRoot/Launch.cs"',r'''"/out:$launcher" $cs
+          if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $launcher -PathType Leaf)){throw 'Launcher build failed'}''')
+          replace('"$work/kryzz.exe"','$launcher',3)
+          replace('Get-FileHash kryzz.exe','Get-FileHash -LiteralPath $launcher')
+          for n in ['portable.ps1','rehearse.ps1','prompt.py']:
+              replace('"$PSScriptRoot/'+n+'"',"(Join-Path $ci '"+n+"')")
+          replace('Copy-Item reviewed.zip $proof','Copy-Item reviewed.zip,origin.json $proof')
+          replace(r'$env:Path="$root\bin;$shadow;$session"',r'''$env:Path="$root\bin;$shadow;$session"
+          $installed=Join-Path $root "versions\$new"
+          if((Get-FileHash "$installed\opencode-cli.exe").Hash -ne $env:CLI_SHA){throw 'CLI drift'}
+          $direct=(& "$installed\opencode-desktop.exe" --version | Out-String).Trim()
+          Write-Host "Direct desktop version [$direct]"
+          if($LASTEXITCODE -ne 0 -or $direct -ne "opencode-rune $env:VERSION (stable)"){throw 'Unexpected direct native version'}
+          $found=@(& where.exe kryzz)
+          if($found[0] -ne "$root\bin\kryzz.exe" -or $found -notcontains "$shadow\kryzz.cmd"){throw "Wrong resolution $found"}''')
+          replace('desktop=$gui;','desktop=$gui;native_direct=$direct;packaging=$env:GITHUB_SHA;')
+          p.write_text(s,encoding='utf-8')
+          portable=Path('kryzz-ci/portable.ps1')
+          code=portable.read_text(encoding='utf-8-sig')
+          if code.count('"$PSScriptRoot/setup.ps1.in"')!=1:raise ValueError('template')
+          portable.write_text(code.replace('"$PSScriptRoot/setup.ps1.in"',"(Join-Path $PSScriptRoot 'setup.ps1.in')"),encoding='utf-8')
+      - name: Exercise the original installer, native version, CMD, prompt, rollback and PATH
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          git diff -- kryzz-ci/verify.ps1 kryzz-ci/portable.ps1
+          & (Join-Path $PWD 'kryzz-ci\verify.ps1')
+          if($LASTEXITCODE -ne 0){throw 'Verification failed'}
+          $file='proof/releases/windows-x64/proof/2/setup.ps1'
+          $hash=(Get-FileHash -LiteralPath $file).Hash
+          "Verified setup.ps1 SHA-256 $hash" >> $env:GITHUB_STEP_SUMMARY
+          $template=@'
+          powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop';$c='DISTRIBUTION_COMMIT';if($c -cnotmatch '^[a-f0-9]{40}$'){throw 'Invalid distribution pin'};$w=New-Object Net.WebClient;$b=$w.DownloadData('https://raw.githubusercontent.com/kriddss3/kryzz-evolution/'+$c+'/releases/windows-x64/proof/2/setup.ps1');if([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-','') -ne 'SETUP_SHA256'){throw 'Installer checksum mismatch'};& ([scriptblock]::Create([Text.Encoding]::ASCII.GetString($b))) $c" && set "PATH=%LOCALAPPDATA%\KryzzPortable\bin;%PATH%" && where.exe kryzz && kryzz --version && kryzz desktop --version
+          '@
+          $template.Replace('SETUP_SHA256',$hash) | Set-Content proof/installer-template.txt -Encoding ascii
+          Copy-Item kryzz-ci/verify.ps1,kryzz-ci/portable.ps1 proof
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Kryzz-recovered-proof-${{ github.run_attempt }}
+          path: proof/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
