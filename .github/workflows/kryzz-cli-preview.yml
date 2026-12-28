@@ -1,0 +1,239 @@
+name: Kryzz terminal preview
+on:
+  push:
+    branches: [ci/kryzz-cli-preview]
+    paths: [.github/workflows/kryzz-cli-preview.yml]
+permissions:
+  contents: read
+concurrency:
+  group: kryzz-cli-preview
+  cancel-in-progress: true
+env:
+  SOURCE: 5482dd155a5eb762c0efcfffcbbe289e249b47bd
+  PATCH_SHA: 4fe7e69243f266b53123ea41da1fedd614a69122b13ae2cc441ee06dae1ec1db
+  TREE: 13df07f0b61152c0396acd76f65f21327e7154f7
+  OPENCODE_VERSION: '1.0.0'
+  OPENCODE_CHANNEL: latest
+  OPENCODE_TARGET: windows-x64-baseline
+  OPENCODE_DISABLE_AUTOUPDATE: '1'
+  OPENCODE_DISABLE_MODELS_FETCH: '1'
+  OPENCODE_DISABLE_FREE_MODELS: '1'
+  GIT_TERMINAL_PROMPT: '0'
+jobs:
+  build:
+    if: github.repository == 'kriddss3/kryzz-evolution' && github.repository_id == '1515047429' && github.event.repository.private == false && github.ref == 'refs/heads/ci/kryzz-cli-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      sha: ${{ steps.pack.outputs.sha }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 5482dd155a5eb762c0efcfffcbbe289e249b47bd
+          persist-credentials: false
+          sparse-checkout: |
+            integration
+            kryzz-ci
+      - name: Reconstruct reviewed tree
+        id: source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          echo "$PATCH_SHA  integration/combined.patch" | sha256sum -c -
+          REVIEW="$(sha256sum integration/manifest.json | cut -d' ' -f1)" python3 kryzz-ci/prepare.py review
+          test "$(git -C up write-tree)" = "$TREE"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - name: Compile upstream terminal without web
+        working-directory: up
+        env:
+          BUN_COMPILE_RELEASE: bun-v1.4.4
+          VERSION_FROM_SOURCE: ${{ steps.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$OPENCODE_VERSION" = "$VERSION_FROM_SOURCE"
+          test "$(bun --version)" = 1.4.4
+          bun install --filter @opencode/cli --frozen-lockfile --ignore-scripts --os=win32 --os=linux --cpu=x64
+          bun packages/cli/script/build.ts --skip-install --skip-web-ui
+      - name: Bundle executable, six plugins, notices and file hashes
+        id: pack
+        shell: python {0}
+        run: |
+          import hashlib,json,os,shutil,zipfile
+          from pathlib import Path
+          up=Path('up')
+          stage=Path('stage')
+          stage.mkdir()
+          def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+          shutil.copyfile(up/'packages/cli/dist/cli-windows-x64-baseline/bin/opencode.exe',stage/'kryzz.exe')
+          shutil.copyfile(up/'LICENSE',stage/'LICENSE')
+          plugins=Path('kryzz/2.6.7')
+          for n in ['catalog','learning','workflows','magi','gamekit','knowledge']:
+              rel=plugins/('kryzz-'+n)
+              src=up/rel
+              entry='tui.tsx' if n=='magi' else 'tui.js'
+              if not (src/entry).is_file() or any(p.is_symlink() for p in src.rglob('*')):raise ValueError(n)
+              shutil.copytree(src,stage/rel)
+              for f in src.rglob('*'):
+                  if f.is_file() and sha(f)!=sha(stage/f.relative_to(up)):raise ValueError(f)
+          launcher=r'''@echo off
+          setlocal DisableDelayedExpansion
+          set "ROOT=%TEMP%\KryzzCliPreview-5482dd15"
+          if not exist "%ROOT%\project" mkdir "%ROOT%\project" || exit /b 1
+          if not exist "%ROOT%\config" mkdir "%ROOT%\config" || exit /b 1
+          set "HOME=%ROOT%"
+          set "USERPROFILE=%ROOT%"
+          set "APPDATA=%ROOT%\roaming"
+          set "LOCALAPPDATA=%ROOT%\local"
+          set "XDG_CONFIG_HOME=%ROOT%\config"
+          set "XDG_DATA_HOME=%ROOT%\data"
+          set "XDG_CACHE_HOME=%ROOT%\cache"
+          set "XDG_STATE_HOME=%ROOT%\state"
+          set "OPENCODE_TEST_HOME=%ROOT%"
+          set "OPENCODE_CONFIG_DIR=%ROOT%\config\opencode"
+          set "OPENCODE_CONFIG="
+          set "OPENCODE_CONFIG_CONTENT="
+          set "OPENCODE_CLI_CONFIG_CONTENT="
+          set "OPENCODE_DB=%ROOT%\preview.db"
+          set "OPENCODE_DISABLE_AUTOUPDATE=1"
+          set "OPENCODE_DISABLE_MODELS_FETCH=1"
+          set "OPENCODE_DISABLE_FREE_MODELS=1"
+          set "KRYZZ_ENABLE_PARALLEL="
+          pushd "%ROOT%\project" || exit /b 1
+          "%~dp0kryzz.exe" --standalone %*
+          set "rc=%ERRORLEVEL%"
+          popd
+          exit /b %rc%
+          '''
+          (stage/'Try-Kryzz.cmd').write_bytes(launcher.replace('\n','\r\n').encode('ascii'))
+          (stage/'README.txt').write_text("""Kryzz 1.0.0 Windows x64 terminal preview. Unsigned. No desktop, embedded web UI, installer or updater.
+          Check the downloaded ZIP SHA-256 against the trusted proof log before extraction. Extract the full ZIP into a fresh folder like %TEMP%\\KryzzTry. In CMD use
+          cd /d "%TEMP%\\KryzzTry"
+          Try-Kryzz.cmd --version
+          Try-Kryzz.cmd
+          The launcher starts a standalone session in %TEMP%\\KryzzCliPreview-5482dd15\\project with session-local settings. No PATH or registry changes.
+          Open a disposable project first. Keep the kryzz folder beside kryzz.exe. The direct executable uses normal upstream configuration. Use the CMD file for isolation.
+          Environment-provided credentials and project permissions may still apply. Do not enter real secrets into a temporary profile. Model use can incur charges.
+          Close the preview before removing its extracted folder and temporary profile. Save any work first.
+          """,encoding='ascii')
+          keys=('SOURCE','PATCH_SHA','TREE','OPENCODE_VERSION','OPENCODE_TARGET')
+          (stage/'BUILD.json').write_text(json.dumps({k:os.environ[k] for k in keys}|{'upstream':'e78283a2217c8c7501c5b45a4687ab1781f8e8c2','bun':'1.4.4','embedded_web':False,'desktop':False},indent=2))
+          items=sorted(p for p in stage.rglob('*') if p.is_file())
+          ledger=stage/'SHA256SUMS.txt'
+          ledger.write_text(''.join(sha(p)+'  '+p.relative_to(stage).as_posix()+'\n' for p in items),encoding='ascii')
+          out=Path('Kryzz-CLI-preview-x64.zip')
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as z:
+              for p in items+[ledger]:z.write(p,p.relative_to(stage).as_posix())
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:print('sha='+sha(out),file=f)
+          print('Staged',len(items),'files. Archive SHA-256',sha(out))
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: untested-cli-input-${{ github.run_attempt }}
+          path: Kryzz-CLI-preview-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  test-windows:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 5482dd155a5eb762c0efcfffcbbe289e249b47bd
+          persist-credentials: false
+          sparse-checkout: |
+            integration
+            kryzz-ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: untested-cli-input-${{ github.run_attempt }}
+      - name: Test the distributed archive in Windows CMD and verify loopback discovery
+        shell: python {0}
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha }}
+        run: |
+          import base64,hashlib,json,os,secrets,socket,subprocess,sys,time,urllib.parse,urllib.request,zipfile
+          from pathlib import Path
+          def require(test,message):
+              if not test:raise RuntimeError(message)
+          def sha(p):
+              with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          archive=Path('Kryzz-CLI-preview-x64.zip')
+          digest=sha(archive)
+          require(digest==os.environ['EXPECTED'],'Preview archive mismatch')
+          root=Path(os.environ['RUNNER_TEMP'])/'Kryzz CLI smoke'
+          root.mkdir()
+          with zipfile.ZipFile(archive) as z:
+              require(all(not Path(n).anchor and '..' not in Path(n).parts and ':' not in n for n in z.namelist()),'Unsafe entry')
+              z.extractall(root)
+          ledger=root/'SHA256SUMS.txt'
+          files={p.relative_to(root).as_posix():sha(p) for p in root.rglob('*') if p.is_file() and p!=ledger}
+          require(files=={line[66:]:line[:64] for line in ledger.read_text().splitlines()},'File hashes')
+          require([n for n in files if n.lower().endswith('.exe')]==['kryzz.exe'],'Unexpected executable')
+          info=json.loads((root/'BUILD.json').read_bytes())
+          require(all(info[k]==os.environ[k] for k in ['SOURCE','TREE','PATCH_SHA','OPENCODE_VERSION']),'Source identity')
+          exe=root/'kryzz.exe'
+          with exe.open('rb') as f:
+              require(f.read(2)==b'MZ','PE header')
+              f.seek(60);f.seek(int.from_bytes(f.read(4),'little'))
+              require(f.read(6)==b'PE\0\0d\x86','Win64 machine')
+          for n in ('learning','workflows','catalog','magi','knowledge','gamekit'):
+              entry='tui.tsx' if n=='magi' else 'tui.js'
+              require('kryzz/2.6.7/kryzz-'+n+'/'+entry in files,n)
+          home=root.parent/'preview-home'
+          project=home/'project with spaces'
+          project.mkdir(parents=True)
+          os.environ.update(HOME=str(home),USERPROFILE=str(home),OPENCODE_TEST_HOME=str(home),OPENCODE_CONFIG_DIR=str(home/'config'),NO_PROXY='127.0.0.1,localhost',HTTPS_PROXY='http://127.0.0.1:1',HTTP_PROXY='http://127.0.0.1:1')
+          cmd=os.environ['SystemRoot']+r'\System32\cmd.exe'
+          for name in ('kryzz.exe','Try-Kryzz.cmd'):
+              for arg in ('--version','--help'):
+                  output=subprocess.check_output([cmd,'/d','/c',name+' '+arg],cwd=root,timeout=60,encoding='utf-8',errors='replace')
+                  if arg=='--version':require(output.strip()=='kryzz v'+os.environ['OPENCODE_VERSION'],output[:300])
+                  else:require(all(k in output.lower() for k in ('auth','run','session','directory')),'Incomplete help')
+                  print('CMD PASS',name,arg,output.strip()[:65])
+          subprocess.run([sys.executable,'kryzz-ci/prompt.py',str(exe)],check=True,timeout=85)
+          with socket.socket() as s:
+              s.bind(('127.0.0.1',0));port=s.getsockname()[1]
+          pwd=secrets.token_hex(24)
+          auth='Basic '+base64.b64encode(('opencode:'+pwd).encode()).decode()
+          proc=subprocess.Popen([exe,'serve','--hostname','127.0.0.1','--port',str(port)],env=dict(os.environ,OPENCODE_SERVER_PASSWORD=pwd),cwd=project,stdout=subprocess.DEVNULL)
+          def query(route):
+              req=urllib.request.Request(f'http://127.0.0.1:{port}/api/'+route,headers={'Authorization':auth,'x-opencode-directory':urllib.parse.quote(str(project),safe='')})
+              with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=6) as response:
+                  raw=json.load(response)
+                  return raw.get('data',raw.get('output',[])) if isinstance(raw,dict) else raw
+          try:
+              need={'kryzz.catalog','kryzz.learning','kryzz.workflows','kryzz.knowledge'}
+              skills={p.parent.name for p in (root/'kryzz/2.6.7/kryzz-catalog/skills').glob('*/SKILL.md')}
+              require(len(skills)>=7,'Missing skill files')
+              end=time.monotonic()+90
+              detail='waiting for server'
+              while time.monotonic()<end:
+                  require(proc.poll() is None,'Server exited')
+                  try:
+                      active={p['id'] for p in query('plugin') if p['state']['status']=='active'}
+                      loaded={s['id'] for s in query('skill')}
+                      detail=f'Missing plugins {need-active}, skills {skills-loaded}'
+                      if need<=active and skills<=loaded:
+                          print('Runtime discovery PASS',sorted(need),sorted(skills))
+                          break
+                  except OSError as err:detail=str(err)
+                  time.sleep(0.7)
+              else:raise RuntimeError(detail)
+          finally:
+              if proc.poll() is None:proc.terminate()
+              proc.wait(timeout=10)
+          Path('SHA256SUMS.txt').write_text(digest+'  '+archive.name+'\n',encoding='ascii')
+          print('Verified ZIP SHA-256',digest)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:print('Verified Windows CLI preview ZIP SHA-256',digest,file=f)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Kryzz-CLI-preview-tested-${{ github.run_attempt }}
+          path: |
+            Kryzz-CLI-preview-x64.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
