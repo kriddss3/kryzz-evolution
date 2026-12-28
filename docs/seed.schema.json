@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz Evolution synthetic reviewed card v1, one UTF-8 JSONL record",
+  "description": "Record structure only. The runtime verifies the exact approved whole-file digest, unique entries, per-content SHA-256, prose, rights, citations and byte bounds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","id","kind","title","tags","applicability","content","source_url","license","content_hash","validation_state","validation_method","evidence","limits","provenance"],
+  "$defs": {
+    "sha": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "text": {"type":"string","minLength":1,"maxLength":900},
+    "web": {"type":"string","pattern":"^https://[^? @]+$","maxLength":450}
+  },
+  "properties": {
+    "schema_version":{"const":1},
+    "id":{"type":"string","pattern":"^(?!.*[.][.])[a-z0-9](?:[a-z0-9._-]*[a-z0-9_-])?$","maxLength":48},
+    "kind":{"enum":["skill","reference"]},
+    "title":{"type":"string","minLength":1,"maxLength":140},
+    "tags":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"string","pattern":"^[A-Za-z0-9._ -]+$","maxLength":64}},
+    "applicability":{"type":"string","minLength":1,"maxLength":300},
+    "content":{"$ref":"#/$defs/text"},
+    "source_url":{"$ref":"#/$defs/web"},
+    "license":{"enum":["MIT","CC-BY-4.0","LicenseRef-Original"]},
+    "content_hash":{"$ref":"#/$defs/sha"},
+    "validation_state":{"const":"verified"},
+    "validation_method":{"enum":["offline_model","browser_fixture","model_and_browser","pinned_source_and_model","primary_documentation"]},
+    "evidence":{
+      "type":"array","minItems":1,"maxItems":12,
+      "items":{"type":"object","additionalProperties":false,"required":["url","observation"],
+        "properties":{
+          "url":{"oneOf":[{"$ref":"#/$defs/web"},{"type":"string","pattern":"^checks/[a-z0-9_-]+/[a-z0-9_./-]+[.]json$"}]},
+          "observation":{"type":"string","minLength":1,"maxLength":700}
+        }}
+    },
+    "limits":{"type":"string","minLength":1,"maxLength":360},
+    "provenance":{
+      "type":"object","additionalProperties":false,
+      "required":["repository","commit","archive_sha256","file","row","original_kind","shard","entry_rights","license_scope"],
+      "properties":{
+        "repository":{"type":"string","pattern":"^[a-z0-9-]+/[a-z0-9-]+$"},
+        "commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
+        "archive_sha256":{"$ref":"#/$defs/sha"},
+        "file":{"$ref":"#/$defs/text"},
+        "row":{"type":"integer","minimum":0},
+        "original_kind":{"$ref":"#/$defs/text"},
+        "shard":{"$ref":"#/$defs/text"},
+        "entry_rights":{"$ref":"#/$defs/text"},
+        "license_scope":{"$ref":"#/$defs/text"}
+      }
+    }
+  },
+  "if":{"properties":{"kind":{"const":"skill"}}},
+  "then":{"properties":{"license":{"const":"LicenseRef-Original"}}},
+  "else":{"properties":{"license":{"enum":["MIT","CC-BY-4.0"]}}}
+}

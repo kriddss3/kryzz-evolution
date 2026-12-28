@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz Evolution v1 audited reference, one per JSONL line",
+  "description": "Structural constraints. Runtime also validates UTF-8 byte sizes, content hashes, independent manifest pin, command filters, evidence, and ID uniqueness.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "tags", "applicability", "content", "content_hash", "source", "validation", "reference_only"],
+  "$defs": {
+    "id": {"type":"string","maxLength":48,"pattern":"^(?!.*[.][.])[a-z0-9](?:[a-z0-9._-]*[a-z0-9_-])?$"},
+    "evidence": {"type":"string","minLength":12,"maxLength":360}
+  },
+  "properties": {
+    "id": {"$ref":"#/$defs/id"},
+    "title": {"type":"string","minLength":1,"maxLength":100},
+    "tags": {"type":"array","minItems":1,"maxItems":10,"items":{"$ref":"#/$defs/id"}},
+    "applicability": {"type":"string","minLength":1,"maxLength":240},
+    "content": {"type":"string","minLength":1,"maxLength":900},
+    "content_hash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "reference_only": {"const":true},
+    "source": {
+      "oneOf": [
+        {"type":"object","additionalProperties":false,"required":["license","original"],
+         "properties":{"license":{"const":"LicenseRef-Original"},"original":{"type":"string","minLength":1,"maxLength":220}}},
+        {"type":"object","additionalProperties":false,"required":["license","url"],
+         "properties":{"license":{"enum":["MIT","Apache-2.0","BSD-2-Clause","BSD-3-Clause","ISC","CC0-1.0","CC-BY-4.0"]},"url":{"type":"string","pattern":"^https://[A-Za-z0-9./_~%+-]+$","maxLength":340}}}
+      ]
+    },
+    "validation": {
+      "type":"object","additionalProperties":false,
+      "required":["state","reviewer","license_verified","evidence"],
+      "properties":{
+        "state":{"const":"reviewed"},
+        "reviewer":{"$ref":"#/$defs/id"},
+        "license_verified":{"const":true},
+        "evidence":{"type":"object","additionalProperties":false,"required":["license","validation"],
+                    "properties":{"license":{"$ref":"#/$defs/evidence"},"validation":{"$ref":"#/$defs/evidence"}}}
+      }
+    }
+  }
+}

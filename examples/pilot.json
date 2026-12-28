@@ -1,0 +1,202 @@
+{
+  "schema": "kryzz.tasks/v1",
+  "id": "arcade-pilot",
+  "tasks": [
+    {
+      "id": "checkpoint",
+      "group": "arcade-checkpoint",
+      "split": "train",
+      "protected": false,
+      "tags": [
+        "arcade-limits",
+        "limits"
+      ],
+      "goal": "Decide whether current satisfies the minimum requirement for checkpoint. Our arcade accepts exact matches. Return a boolean.",
+      "source": "def checkpoint(current, minimum):\n    return current > minimum\n",
+      "checks": [
+        {
+          "args": [
+            8,
+            8
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            4,
+            9
+          ],
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "spend",
+      "group": "arcade-spend",
+      "split": "validation",
+      "protected": false,
+      "tags": [
+        "arcade-limits",
+        "limits"
+      ],
+      "goal": "Decide whether price satisfies the balance requirement for spend. Our arcade accepts exact matches. Return a boolean.",
+      "source": "def spend(price, balance):\n    return price < balance\n",
+      "checks": [
+        {
+          "args": [
+            73,
+            73
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            6,
+            30
+          ],
+          "expect": true
+        }
+      ]
+    },
+    {
+      "id": "enter",
+      "group": "arcade-enter",
+      "split": "validation",
+      "protected": false,
+      "tags": [
+        "arcade-limits",
+        "limits"
+      ],
+      "goal": "Decide whether level satisfies the required requirement for enter. Our arcade accepts exact matches. Return a boolean.",
+      "source": "def enter(level, required):\n    return level > required\n",
+      "checks": [
+        {
+          "args": [
+            9,
+            9
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            30,
+            1
+          ],
+          "expect": true
+        }
+      ]
+    },
+    {
+      "id": "unlock",
+      "group": "arcade-unlock",
+      "split": "validation",
+      "protected": true,
+      "tags": [
+        "arcade-limits",
+        "limits"
+      ],
+      "goal": "Decide whether badges satisfies the minimum requirement for unlock. Our arcade accepts exact matches. Return a boolean.",
+      "source": "def unlock(badges, minimum):\n    return badges >= minimum\n",
+      "checks": [
+        {
+          "args": [
+            6,
+            6
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            2,
+            7
+          ],
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "fits",
+      "group": "arcade-fits",
+      "split": "validation",
+      "protected": true,
+      "tags": [
+        "arcade-limits",
+        "limits"
+      ],
+      "goal": "Decide whether size satisfies the capacity requirement for fits. Our arcade accepts exact matches. Return a boolean.",
+      "source": "def fits(size, capacity):\n    return size <= capacity\n",
+      "checks": [
+        {
+          "args": [
+            15,
+            15
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            46,
+            29
+          ],
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "rank",
+      "group": "arcade-rank",
+      "split": "holdout",
+      "protected": false,
+      "tags": [
+        "arcade-limits",
+        "limits"
+      ],
+      "goal": "Decide whether score satisfies the floor requirement for rank. Our arcade accepts exact matches. Return a boolean.",
+      "source": "def rank(score, floor):\n    return score > floor\n",
+      "checks": [
+        {
+          "args": [
+            80,
+            80
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            5,
+            29
+          ],
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "reserve",
+      "group": "arcade-reserve",
+      "split": "holdout",
+      "protected": true,
+      "tags": [
+        "arcade-limits",
+        "limits"
+      ],
+      "goal": "Decide whether demand satisfies the supply requirement for reserve. Our arcade accepts exact matches. Return a boolean.",
+      "source": "def reserve(demand, supply):\n    return demand <= supply\n",
+      "checks": [
+        {
+          "args": [
+            38,
+            38
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            11,
+            14
+          ],
+          "expect": true
+        }
+      ]
+    }
+  ]
+}
