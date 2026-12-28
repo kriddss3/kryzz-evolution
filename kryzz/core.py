@@ -93,6 +93,7 @@ def write_new(path, value, extension):
 SECRET = re.compile(
     r"(?i)(?:\bpass\s*[:=]\s*\S+|-----BEGIN [A-Z ]*PRIVATE KEY|(?<![a-z0-9])(?:sk|rk|pk)-(?:proj-)?[a-z0-9_-]{8,}|"
     r"(?:gh[pousr]_|github_pat_|xox[bpars]-|AKIA|ASIA)[a-z0-9_-]{8,}|"
+    r"(?<![a-z0-9])(?:gsk_|csk-|xai-|nvapi-|AIza|hf_|fw_|tgp_|sk_live_)[a-z0-9_-]{12,}|"
     r"eyJ[a-z0-9_-]{8,}\.[a-z0-9_-]{5,}\.|"
     r"(?:bearer|basic)\s+[a-z0-9+/_.=-]{5,}|"
     r"(?:api[ _-]?key|password|passwd|credential|secret|auth(?:orization)?|token|cookie)"

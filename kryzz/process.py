@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 
+from .catalog import CREDENTIALS
 from .core import require
 
 
@@ -13,8 +14,7 @@ def environment(live=False, credential=None):
     keys = ["SystemRoot", "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "LANG"]
     if credential is not None:
         require(
-            credential in {"ORCAROUTER_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"}
-            and credential in os.environ,
+            credential in CREDENTIALS and os.environ.get(credential, "").strip(),
             "Missing selected provider environment variable.",
         )
         keys.append(credential)
@@ -43,6 +43,7 @@ def transport(
     combine=False,
     credential=None,
     isolated_home=False,
+    loopback_key=None,
 ):
     """Stream bounded data from an isolated working directory. Never record stderr."""
     timeout = time.monotonic() + min(seconds, budget.config["call_seconds"])
@@ -64,7 +65,7 @@ def transport(
             "TEMP",
         ):
             env[key] = str(cwd)
-        env["KRYZZ_LOCAL_STUB"] = "loopback"
+        env["KRYZZ_LOCAL_STUB"] = loopback_key or "loopback"
     with subprocess.Popen(
         command,
         cwd=cwd,

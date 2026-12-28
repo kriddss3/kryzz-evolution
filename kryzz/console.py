@@ -174,7 +174,7 @@ def frame(s, width=110, *, ansi=False, ascii_only=False):
     if n < 27:
         mark = ""
         logo = "KRYZZ"
-    edition = "  E V O L U T I O N     /     02" if wide else "  EVOLUTION   02" if n >= 48 else ""
+    edition = "  E V O L U T I O N     /     03" if wide else "  EVOLUTION   03" if n >= 48 else ""
     rows.append("")
     flush(
         (mark + " ", "hi"),
@@ -384,6 +384,8 @@ def palette():
   KRYZZ    /    COMMAND PALETTE
   view                         Read the current snapshot
   app panel --watch 30         Refresh every second
+  providers [ID]               Search services and key requirements
+  desktop   /   desktop --check   Open or check the Rust companion
   routes   /   setup           Show or change role routing
   app route build opencode local/MODEL
   app plan OWNER SOURCE --out PLAN
@@ -398,3 +400,117 @@ def palette():
   app --help   /   help        Command reference
   stop   /   resume   /   exit
 """)
+
+
+def catalog_frame(result, width=94, *, ansi=False, ascii_only=False):
+    """Searchable offline provider readout. Long ids and account requirements always wrap."""
+    n = max(24, min(160, width)) - 4
+    wide = n >= 72
+    rows = []
+
+    def style(text, code):
+        return f"\033[{code}m{text}\033[0m" if ansi else text
+
+    def line(text="", code="38;5;251"):
+        for part in textwrap.wrap(text, width=n, break_on_hyphens=False) or [""]:
+            rows.append("  " + style(part, code))
+
+    def border():
+        line(("-" if ascii_only else "─") * n, "38;5;239")
+
+    def heading(label, end):
+        if len(label) + len(end) + 2 > n:
+            line(label, "1;97")
+            line(end, "38;5;247")
+        else:
+            rows.append("  " + style(label, "1;97") + style(end.rjust(n - len(label)), "38;5;247"))
+
+    def field(key, value):
+        if len(value) + 15 > n:
+            line(key, "38;5;247")
+            line(value)
+        else:
+            rows.append("  " + style(key.ljust(15), "38;5;247") + style(value, "1;97"))
+
+    data = result["providers"]
+    count = len(data)
+    line()
+    heading("K R Y Z Z    /    PROVIDERS", "03    OFFLINE INDEX")
+    border()
+    if count == 1:
+        item = data[0]
+        key = item["id"]
+        heading(item["title"].upper(), "  /  ".join(item["via"]).upper())
+        line()
+        field("SERVICE", key)
+        field("ROLE", "  /  ".join(item["roles"]))
+        if item["variable"]:
+            field("KEY VARIABLE", item["variable"])
+        if item["base_url"]:
+            field("API BASE", item["base_url"])
+        line()
+        line(item["note"])
+        if "opencode" in item["via"] or "api" in item["via"]:
+            border()
+            selected = result["role"] or "build"
+            if "opencode" in item["via"] and result["via"] != "api":
+                line(" 01  OPENCODE ", "1;30;107")
+                line(f"app route {selected} opencode {key}/MODEL")
+                line()
+            if result["via"] != "opencode":
+                line(" 02  DIRECT API ", "1;30;107")
+                line(f"app route {selected} {key} MODEL")
+            line()
+            line("Use your exact model ID. Route selection makes no call.", "38;5;247")
+        border()
+        line(item["docs"], "38;5;247")
+    elif count:
+        heading(
+            f"{count:02} SERVICES",
+            "FILTER   "
+            + (result["via"] or "all").upper()
+            + "   /   "
+            + (result["role"] or "all roles").upper(),
+        )
+        line()
+        if wide:
+            line(f"{'ID':<15}{'SERVICE':<26}{'ROUTE':<19}AUTH", "38;5;247")
+        for i, item in enumerate(data):
+            key = item["id"]
+            mode = " + ".join(item["via"])
+            auth = item["variable"] or {
+                "opencode": "by service",
+                "codex": "CLI session",
+                "alibaba": "interactive",
+            }.get(key, "-")
+            row = f"{key:<15}{item['title']:<26}{mode:<19}{auth}"
+            if wide and len(row) <= n:
+                rows.append(
+                    "  "
+                    + style(row[:15], "1;97")
+                    + style(row[15:60], "38;5;251")
+                    + style(row[60:], "38;5;247")
+                )
+            else:
+                heading(key, mode)
+                line(item["title"] + "  /  " + auth, "38;5;247")
+            if (i + 1) % 8 == 0 and i + 1 < count:
+                line()
+        border()
+        line("providers ID   /   setup   /   routes", "1;97")
+    else:
+        line("No matches. Try providers --via opencode.")
+    line()
+    return "\n".join(rows)
+
+
+def show_catalog(result):
+    width = shutil.get_terminal_size((96, 35)).columns - 1
+    print(
+        catalog_frame(
+            result,
+            width,
+            ansi=terminal(),
+            ascii_only=not terminal() or "utf" not in str(sys.stdout.encoding).lower(),
+        )
+    )

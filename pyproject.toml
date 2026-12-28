@@ -1,14 +1,16 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "kryzz-evolution"
-version = "0.2.0"
+version = "0.3.0"
 description = "A local coding agent with test-gated, project-specific skills"
 requires-python = ">=3.11"
 dependencies = []
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 
 [project.scripts]
 kryzz = "kryzz.cli:main"

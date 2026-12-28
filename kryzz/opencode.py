@@ -5,6 +5,8 @@ import re
 import shutil
 from pathlib import Path
 
+from . import relay
+from .catalog import ADDED, SOURCES
 from .core import digest, dump, parse, require
 from .process import transport
 
@@ -111,7 +113,7 @@ def events(raw):
     )
 
 
-def run(route, prompt, wd, budget):
+def run(route, prompt, wd, budget, *, send=None):
     exe = binary()
     base = Path(wd).absolute()
     system = (
@@ -129,7 +131,7 @@ def run(route, prompt, wd, budget):
         "Inherited OpenCode configuration detected. Use a clean isolated account or manual exchange.",
     )
 
-    def call(args, payload=b"", credential=None):
+    def call(args, payload=b"", credential=None, loopback_key=None):
         return transport(
             [exe, *args],
             wd,
@@ -139,6 +141,7 @@ def run(route, prompt, wd, budget):
             cap=524288,
             credential=credential,
             isolated_home=True,
+            loopback_key=loopback_key,
         )
 
     version = call(["--version"]).decode().strip()
@@ -154,24 +157,46 @@ def run(route, prompt, wd, budget):
         ),
         "OpenCode lacks required flags.",
     )
-    config = configuration(route)
-    (base / "opencode.jsonc").write_text(dump(config), encoding="utf-8")
     provider, model = route["model"].split("/", 1)
-    raw = call(
-        [
-            "run",
-            "--standalone",
-            "--model",
-            "kryzzroute/" + model,
-            "--agent",
-            "kryzz",
-            "--format",
-            "json",
-            "--title",
-            "Kryzz job",
-        ],
-        prompt.encode(),
-        "ORCAROUTER_API_KEY" if provider == "orcarouter" else None,
-    )
-    data, counts = events(raw)
+    require(provider in SOURCES, "Unsupported OpenCode provider.")
+
+    def execute(config, credential=None, loopback_key=None):
+        (base / "opencode.jsonc").write_text(dump(config), encoding="utf-8")
+        raw = call(
+            [
+                "run",
+                "--standalone",
+                "--model",
+                "kryzzroute/" + model,
+                "--agent",
+                "kryzz",
+                "--format",
+                "json",
+                "--title",
+                "Kryzz job",
+            ],
+            prompt.encode(),
+            credential,
+            loopback_key,
+        )
+        return events(raw)
+
+    if provider in {e.id for e in ADDED}:
+        require(callable(send), "Missing bounded API worker.")
+        with relay.session(model, prompt, SYSTEM, send) as (port, nonce, receipt):
+            config = configuration(dict(route, model="local/" + model, port=port))
+            try:
+                data, counts = execute(config, loopback_key=nonce)
+            finally:
+                if "data" not in receipt:
+                    # An interrupt or early CLI exit must also abort an in-flight worker.
+                    budget.deadline = 0
+        require(
+            "data" in receipt and digest(receipt["data"]) == digest(data),
+            "OpenCode output does not match the authorized provider response.",
+        )
+        counts = receipt["usage"]
+    else:
+        config = configuration(route)
+        data, counts = execute(config, "ORCAROUTER_API_KEY" if provider == "orcarouter" else None)
     return data, counts, dict(cli=version, config_sha256=digest(config), agent="kryzz", steps=1)

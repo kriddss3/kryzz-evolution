@@ -24,9 +24,17 @@ def register(add):
     panel.add_argument("--watch", type=int, default=0, metavar="SECONDS")
     panel.add_argument("--width", type=int)
     panel.add_argument("--ascii", action="store_true")
+    providers.catalog_options(
+        command("providers", "Search provider IDs and credential requirements offline")
+    )
     route = command("route", "Set a role, provider and model. No network or credentials.")
     route.add_argument("role", choices=providers.ROLES)
-    route.add_argument("provider", choices=providers.PROVIDERS)
+    route.add_argument(
+        "provider",
+        choices=providers.PROVIDERS,
+        metavar="PROVIDER",
+        help="Use kryzz providers to find an ID",
+    )
     route.add_argument("model", nargs="?")
     route.add_argument("--seconds", type=int, default=60)
     route.add_argument("--tokens", type=int, default=24000)

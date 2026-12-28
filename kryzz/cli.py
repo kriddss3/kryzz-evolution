@@ -9,7 +9,7 @@ import sqlite3
 import subprocess
 import sys
 
-from . import __version__, app_cli, console, engine, gamekit, seed
+from . import __version__, app_cli, console, desktop, engine, gamekit, providers, seed
 from .backends import TACTICS, Backend, retrieve
 from .core import Blocked, Budget, Project, digest, register, require, slug, tags
 from .demo import demo, summaries
@@ -60,8 +60,22 @@ def parser():
         return sub
 
     app_cli.register(add)
+    providers.catalog_options(
+        add("providers", "Search available services and read setup requirements offline")
+    )
     add("demo", "Fresh offline fixture with rejected change and verified restart")
     add("shell", "Interactive terminal for a project")
+    sub = add("desktop", "Open the separately installed Rust companion. Use --check to inspect.")
+    sub.add_argument(
+        "--executable",
+        metavar="FULL_PATH",
+        help="Trusted absolute local path to the desktop executable",
+    )
+    sub.add_argument(
+        "--check",
+        action="store_true",
+        help="Check the executable and optional version marker without launching",
+    )
     add("status", "Project dashboard and recent decisions")
     add("task", "Pin an operator-reviewed task suite and checker", "suite")
     add("extract", "Read a single top-level Python function as JSON", "file", "function")
@@ -156,6 +170,10 @@ def dashboard(project):
 
 def dispatch(a):
     cmd = a.cmd or "shell"
+    if cmd == "desktop":
+        return desktop.launch(a.executable, check=a.check)
+    if cmd == "providers" or (cmd == "app" and a.action == "providers"):
+        return providers.directory(a.query, role=a.role, via=a.via, new=a.new)
     if cmd == "demo":
         return demo(a.home, a.project)
     if cmd == "extract":
@@ -290,10 +308,16 @@ def render(a, r):
     if a.json:
         print(json.dumps(r, indent=2, sort_keys=True))
         return
+    if a.cmd == "providers" or (a.cmd == "app" and a.action == "providers"):
+        return console.show_catalog(r)
+    if a.cmd == "desktop":
+        version = r["desktop_version"] or "version unverified"
+        print(f"Kryzz desktop {r['state']}  /  {version}  /  CLI {r['cli_version']}")
+        return
     if a.cmd == "app":
         return app_cli.render(a, r, color)
     if a.cmd == "demo":
-        print(color("KRYZZ  /  EVOLUTION     0.2     OFFLINE FIXTURE"))
+        print(color("KRYZZ  /  EVOLUTION     0.3     OFFLINE FIXTURE"))
         print(f"  Project   {r['project']}     Model calls 0     Cost USD 0")
         print(color("\n01   First attempt failed on repeated whitespace", 33))
         print(r["proposed_diff"].strip())
@@ -386,12 +410,18 @@ def shell(home, project):
             if line == "setup":
                 print("  OpenCode v2 is recommended. Selecting a route makes no call.")
                 role = input("  Role      build / critic / reviewer    ").strip()
-                print(
-                    "  Providers opencode codex claude orcarouter openrouter local manual alibaba rules"
-                )
-                provider = input("  Provider  ").strip()
+                print("  Choose opencode, a direct service ID, or a manual route.")
+                print("  Search with ?deepseek or ? for this role's full directory.")
+                while True:
+                    provider = input("  Provider  ").strip()
+                    if not provider.startswith("?"):
+                        break
+                    console.show_catalog(providers.directory(provider[1:], role=role))
+                if not provider:
+                    print("  Cancelled.")
+                    continue
                 model = input(
-                    "  Model     e.g. local/qwen3-coder for OpenCode, blank for rules    "
+                    "  Model     SERVICE/MODEL for OpenCode, MODEL for API, blank for rules    "
                 ).strip()
                 if (
                     not role

@@ -5,11 +5,16 @@ import json
 import os
 import ssl
 import sys
+from pathlib import Path
 
-CLOUD = {
-    "orcarouter": ("api.orcarouter.ai", "/v1/chat/completions", "ORCAROUTER_API_KEY"),
-    "openrouter": ("openrouter.ai", "/api/v1/chat/completions", "OPENROUTER_API_KEY"),
-}
+if __package__:
+    from .catalog import ENDPOINTS
+else:
+    # The isolated interpreter (-I -S) has no project directory on its search path.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from catalog import ENDPOINTS
+
+CLOUD = {k: (e.host, e.path, e.variable) for k, e in ENDPOINTS.items()}
 
 
 def post(profile, prompt):
@@ -18,10 +23,14 @@ def post(profile, prompt):
     body = {
         "model": profile["model"],
         "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": profile["output"],
         "stream": False,
-        "response_format": {"type": "json_object"},
     }
+    endpoint = ENDPOINTS.get(name)
+    body[endpoint.token_field if endpoint else "max_tokens"] = profile["output"]
+    if not endpoint or endpoint.json_mode:
+        body["response_format"] = {"type": "json_object"}
+    if name == "deepseek":
+        body["thinking"] = {"type": "disabled"}
     if name == "local":
         client = http.client.HTTPConnection("127.0.0.1", profile["port"], timeout=profile["seconds"])
         path = "/v1/chat/completions"

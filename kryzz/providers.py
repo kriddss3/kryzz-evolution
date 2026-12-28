@@ -13,6 +13,7 @@ from time import monotonic
 
 from . import opencode
 from .backends import Backend
+from .catalog import SOURCES
 from .core import Budget, clean, digest, dump, exact, parse, require
 from .gateway import CLOUD
 from .process import transport
@@ -45,10 +46,11 @@ def profile(
         model = "operator"
     require(
         isinstance(model, str)
-        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,78}", clean(model, 79))
+        and re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._:-]*(?:/[A-Za-z0-9][A-Za-z0-9._:-]*){0,8}", clean(model, 160)
+        )
         and ".." not in model
-        and "//" not in model
-        and "auto" not in model.lower().split("/")
+        and not {"auto", "auto-router", "auto-route"}.intersection(re.split(r"[:/]", model.lower()))
         and not model.lower().endswith(":cloud"),
         "Select an explicit model identifier.",
     )
@@ -59,11 +61,8 @@ def profile(
         )
     if provider == "opencode":
         require(
-            re.fullmatch(
-                r"(?:local|orcarouter)/[A-Za-z0-9][A-Za-z0-9_.:-]*(?:/[A-Za-z0-9][A-Za-z0-9_.:-]*)?",
-                model,
-            ),
-            "Use local/model or orcarouter/vendor/model for OpenCode.",
+            "/" in model and model.split("/", 1)[0] in SOURCES,
+            "Use PROVIDER/MODEL. See kryzz providers --via opencode.",
         )
     require(
         all(type(n) is int for n in (seconds, tokens, output))
@@ -121,28 +120,29 @@ def client_preset(p):
     return dict(mode="manual", model=p["model"])
 
 
+def service(route):
+    if route["provider"] == "opencode":
+        return route["model"].split("/", 1)[0]
+    return route["provider"]
+
+
 def approve_budget(selected, live, spend, cap):
     require(type(cap) is int and 0 <= cap <= 3, "Choose zero to three model invocations.")
     n = sum(r["provider"] in LIVE for r in selected.values())
     require(n <= cap, "Increase --max-calls to cover all chosen roles or remove a route.")
     require(not n or live, "Network or CLI use requires --allow-live for this cycle.")
     require(
-        not any(
-            r["provider"] in REMOTE
-            or (r["provider"] == "opencode" and r["model"].startswith("orcarouter/"))
-            for r in selected.values()
-        )
-        or spend,
+        not any(service(r) in REMOTE for r in selected.values()) or spend,
         "Remote usage requires --allow-spend for this cycle. Check your allowance first.",
     )
     for r in selected.values():
-        name = (
-            "orcarouter"
-            if r["provider"] == "opencode" and r["model"].startswith("orcarouter/")
-            else r["provider"]
-        )
+        name = service(r)
         env = CLOUD[name][2] if name in CLOUD else "ANTHROPIC_API_KEY" if name == "claude" else None
-        require(not env or env in os.environ, "Missing selected provider environment variable.")
+        if env:
+            require(
+                re.fullmatch(r"[!-~]{1,4096}", os.environ.get(env, "")),
+                f"Missing selected provider environment variable {env}.",
+            )
     return n
 
 
@@ -237,6 +237,27 @@ def decode(raw, p):
     return parse(text), measured
 
 
+def chat_api(p, prompt, wd, budget):
+    require(len(prompt.encode()) <= 65536, "Reduce the request including instructions below 64 KiB.")
+    name = p["provider"]
+    variable = CLOUD[name][2] if name in CLOUD else None
+    cmd = [sys.executable, "-I", "-S", "-B", str(Path(__file__).with_name("gateway.py").resolve())]
+    raw = transport(
+        cmd,
+        wd,
+        dump({"route": p, "prompt": prompt}).encode(),
+        budget,
+        credential=variable,
+        cap=524288,
+        seconds=p["seconds"],
+    )
+    value, usage = decode(raw, p)
+    if variable:
+        key = os.environ[variable]
+        require(len(key) < 8 or key not in dump(value), "Potential credential reflection.")
+    return value, usage
+
+
 def invoke(project, p, prompt, schema, *, live, spend):
     require(
         profile(**p) == p and p["provider"] in LIVE, "Use an explicitly supported automatic provider."
@@ -250,7 +271,14 @@ def invoke(project, p, prompt, schema, *, live, spend):
     proof = dict(route=p, input_sha256=digest(prompt), schema_sha256=digest(schema), calls=1)
     with tempfile.TemporaryDirectory(prefix="kryzz-role-") as wd:
         if name == "opencode":
-            data, metrics, details = opencode.run(p, prompt, wd, b)
+
+            def send(question):
+                source, model = p["model"].split("/", 1)
+                direct = dict(p, provider=source, model=model)
+                proof.update(worker_input_sha256=digest(question))
+                return chat_api(direct, question, wd, b)
+
+            data, metrics, details = opencode.run(p, prompt, wd, b, send=send)
             proof.update(details)
             b.used = metrics["input_tokens"] + metrics["output_tokens"]
         elif name == "codex":
@@ -269,29 +297,113 @@ def invoke(project, p, prompt, schema, *, live, spend):
                     cap=524288,
                     seconds=p["seconds"],
                 )
+                data, metrics = decode(raw, p)
             else:
-                cmd = [
-                    sys.executable,
-                    "-I",
-                    "-S",
-                    "-B",
-                    str(Path(__file__).with_name("gateway.py").resolve()),
-                ]
-                raw = transport(
-                    cmd,
-                    wd,
-                    dump({"route": p, "prompt": prompt}).encode(),
-                    b,
-                    credential=CLOUD[name][2] if name in CLOUD else None,
-                    cap=524288,
-                    seconds=p["seconds"],
-                )
-            data, metrics = decode(raw, p)
+                data, metrics = chat_api(p, prompt, wd, b)
             b.used = metrics["input_tokens"] + metrics["output_tokens"]
     b.check()
     require(metrics["output_tokens"] <= p["output"], "Role output budget exceeded.")
     exact(data, " ".join(schema["required"]))
+    selected = service(p)
+    if selected in CLOUD:
+        host, path, _ = CLOUD[selected]
+        proof.update(service=selected, endpoint="https://" + host + path)
+
     proof.update(
         elapsed_ms=round((monotonic() - start) * 1000, 2), usage=metrics, output_sha256=digest(data)
     )
     return data, proof
+
+
+def directory(query="", *, role=None, via=None, new=False):
+    """Read static provider contracts without opening a project, probing accounts or making calls."""
+    from .catalog import ADDED, ENDPOINTS
+
+    rows = []
+    for k in PROVIDERS:
+        profile_roles = ROLES if k in LIVE else ("build",) if k in HANDOFF else ROLES[1:]
+        endpoint = ENDPOINTS.get(k)
+        if endpoint:
+            title = endpoint.title
+            note = endpoint.note
+            doc = endpoint.docs
+            key = endpoint.variable
+            origin = endpoint.origin
+        else:
+            title, note = {
+                "opencode": (
+                    "OpenCode v2",
+                    "Primary CLI engine. Choose a service and model with providers --via opencode.",
+                ),
+                "codex": (
+                    "Codex CLI",
+                    "Use the official CLI's signed-in ChatGPT session and exact model.",
+                ),
+                "claude": (
+                    "Claude Code",
+                    "API-billed print mode with tools disabled. Requires the official CLI.",
+                ),
+                "local": (
+                    "Local server",
+                    "Trusted local-only server. IPv4 loopback, default port 11434. No keys.",
+                ),
+                "manual": ("Manual exchange", "A human transfers the task and imports the reply."),
+                "alibaba": (
+                    "Alibaba Token Plan",
+                    "Interactive handoff only. Use a client allowed by the plan.",
+                ),
+                "rules": (
+                    "Offline rules",
+                    "Fixed local templates for measured observations and lesson proposals.",
+                ),
+            }[k]
+            doc = "docs/PROVIDERS.md"
+            key = "ANTHROPIC_API_KEY" if k == "claude" else None
+            origin = None
+        modes = (
+            ["api"]
+            if endpoint or k == "local"
+            else ["manual"]
+            if k in HANDOFF
+            else ["rules"]
+            if k == "rules"
+            else ["cli"]
+        )
+        if k in SOURCES:
+            modes.insert(0, "opencode")
+        if (
+            (new and endpoint not in ADDED)
+            or (role and role not in profile_roles)
+            or (via and via not in modes)
+        ):
+            continue
+        rows.append(
+            dict(
+                id=k,
+                title=title,
+                via=modes,
+                roles=list(profile_roles),
+                variable=key,
+                base_url=origin,
+                docs=doc,
+                note=note,
+                new=endpoint in ADDED,
+            )
+        )
+    term = query.casefold().strip()
+    matches = [r for r in rows if r["id"] == term] or [
+        r for r in rows if term in (r["id"] + " " + r["title"]).casefold()
+    ]
+    return dict(count=len(matches), providers=matches, role=role, via=via)
+
+
+def catalog_options(command):
+    command.add_argument(
+        "query",
+        nargs="?",
+        default="",
+        help="Search provider names or inspect an exact id, e.g. deepseek",
+    )
+    command.add_argument("--via", choices=["opencode", "api", "cli", "manual", "rules"])
+    command.add_argument("--role", choices=ROLES)
+    command.add_argument("--new", action="store_true", help="Only the 31 additions in version 0.3")

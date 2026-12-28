@@ -2,7 +2,7 @@
 
 A local coding workbench that remembers useful changes. Freeze the source you want to change, ask a coding agent for a patch and check the result against requirements you own. A lesson becomes active only after a paired comparison and approval. Later requests retrieve relevant approved guidance. Model weights stay unchanged.
 
-**Version 0.2.0** supports small browser apps made of JavaScript modules, HTML, CSS and JSON, plus a bounded Python function workflow. The repository includes original synthetic examples. There are no runtime package dependencies, credentials, background jobs or automatic pushes.
+**Version 0.3.0** supports small browser apps made of JavaScript modules, HTML, CSS and JSON, plus a bounded Python function workflow. The repository includes original synthetic examples. There are no runtime package dependencies, credentials, background jobs or automatic pushes.
 
 ## OpenCode as the coding engine
 
@@ -17,9 +17,25 @@ py -3 -m kryzz -p studio app panel
 
 These are configuration commands. Use your actual local model id. To launch the engine after preparing the plan and Docker runtime below, explicitly choose `py -3 -m kryzz -p studio app cycle plan --out round1 --allow-live --max-calls 1`. Review the resulting `round1/review/candidate.diff` and receipt. The critic and reviewer can each run on a different provider. The verifier stays independent.
 
+## Terminal and desktop
+
+Run `kryzz` for the terminal. With the compatible Rust companion installed, `kryzz desktop --check` verifies its location and reads the optional version marker. Use `kryzz desktop` to open it. The [Windows distribution contract](docs/DESKTOP.md) covers the joint installer and an explicit trusted binary path. The native binary and installer are separate from this CLI release.
+
+## Choose a provider
+
+Version 0.3 adds **DeepSeek and 30 more API services** for build, critique and lesson review. Try `py -3 -m kryzz providers deepseek` or `py -3 -m kryzz providers --new`. In `setup`, type `?kimi` or `?deepseek` to search. The [provider matrix](docs/PROVIDER_MATRIX.md) lists the official contracts, account requirements and limits. All new routes were tested with simulated replies. Live model availability and billing remain unverified.
+
+To configure a builder without making a request, use the following commands. Use an exact chat model ID your DeepSeek account exposes. A paid cycle requires separate authorization. [The role guide](docs/PROVIDERS.md) shows how to set budgets and mix OpenCode with other services.
+
+```powershell
+$model = Read-Host "Exact DeepSeek model ID"
+py -3 -m kryzz -p studio app route build opencode "deepseek/$model"
+py -3 -m kryzz -p studio app routes
+```
+
 ## First run
 
-From the source root with CPython 3.11 or newer and SQLite, run the Python fixture. It needs no account, network, Docker or package installation. On Linux and macOS use `python3` in place of `py -3`.
+Keep older pinned projects with their original version. Use fresh project IDs for new plans. From the source root with CPython 3.11 or newer and SQLite, run the Python fixture. It needs no account, network, Docker or package installation. On Linux and macOS use `python3` in place of `py -3`.
 
 ```powershell
 py -3 -m kryzz demo
@@ -58,16 +74,16 @@ py -3 -m kryzz -p rehearsal app status
 
 ## Build and test
 
-To install from source offline, use a build environment with setuptools 68+ and wheel already present. The wheel installs the `kryzz` command. Keep the examples in this source folder for practice. Tests run directly from source.
+To install from source offline, use a build environment with setuptools 77.0.3+ and wheel already present. The wheel installs the `kryzz` command. Keep the examples in this source folder for practice. Tests run directly from source.
 
 ```powershell
 py -3 -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir dist .
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps dist/kryzz_evolution-0.2.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps dist/kryzz_evolution-0.3.0-py3-none-any.whl
 py -3 -m unittest discover -s tests -v
 ```
 
-To opt into four Docker integration tests, set `$env:KRYZZ_TEST_IMAGE = "node:24-bookworm"` first. Read [verification and limitations](VERIFICATION.md). Docker is the execution boundary. The bundled browser example is tested through module linking, pure functions and text checks. No browser session is implied.
+To opt into five Docker integration tests, set `$env:KRYZZ_TEST_IMAGE = "node:24-bookworm"` first. Read [verification and limitations](VERIFICATION.md). Docker is the execution boundary. The bundled browser example is tested through module linking, pure functions and text checks. No browser session is implied.
 
 ## Learn and inspect
 
@@ -78,3 +94,7 @@ To opt into four Docker integration tests, set `$env:KRYZZ_TEST_IMAGE = "node:24
 - [Sources and attribution](docs/SOURCES.md)
 
 For an additional pinned, synthetic card example, run `py -3 -m kryzz -p cards import gamekit examples/synthetic-cards.jsonl` followed by `py -3 -m kryzz -p cards search --gamekit quantity`. This demonstrates the [reviewed card format](docs/seed.schema.json). The invalid-domain URLs, zero revision and example provenance are placeholders for a self-contained format test. This importer only recognizes the exact bundled sample. Use the generic reference interface with an independently trusted pin for your own reviewed records. Importing data never activates a skill.
+
+## License
+
+Kryzz Evolution's original public software is licensed under the [Apache License, Version 2.0](LICENSE). The wheel carries the same license text and the SPDX expression `Apache-2.0`. External applications, dependencies, runtimes, input projects, personal state, imported records, external artwork and other third-party material retain their own terms. Preserve their licenses and notices in any combined distribution. See [sources and attribution](docs/SOURCES.md).
