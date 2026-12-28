@@ -1,0 +1,8 @@
+{
+  "upstream": "e78283a2217c8c7501c5b45a4687ab1781f8e8c2",
+  "version": "1.0.0",
+  "serial": "2",
+  "patches": {
+    "combined.patch": "4fe7e69243f266b53123ea41da1fedd614a69122b13ae2cc441ee06dae1ec1db"
+  }
+}
