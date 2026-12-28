@@ -1,4 +1,4 @@
-//! The CLI owns primary facts. A future engine with a child-event stream can
+//! The CLI owns primary facts. An authenticated supervisor can
 //! feed reconcile() snapshots of (stable id, parent stage, state). A role
 //! preset, review, or successful check never creates an extra agent.
 use crate::bridge::{Phase, Snapshot};
@@ -252,7 +252,7 @@ impl Graph {
         }
     }
 
-    /// This is the only source of children for v0.2 and v0.3 and is
+    /// This remains the only source of children in the offline builds and is
     /// explicitly opt-in. It never changes live stage results or receipts.
     pub fn demo(&mut self, n: Option<usize>, now: Instant, reduced: bool) {
         if n == self.preview {

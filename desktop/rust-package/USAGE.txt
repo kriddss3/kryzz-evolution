@@ -1,0 +1,29 @@
+Kryzz Evolution | native Rust edition | Windows x64
+
+Compare the ZIP SHA-256 against trusted release notes before extracting into a
+new private directory. A matching internal manifest alone cannot prove origin.
+Keep the verified ZIP for recovery. This installer has no downloader.
+
+From the extracted directory
+  kryzz-rust-setup.exe verify
+  KryzzEvolutionRust\bin\kryzz.exe --version
+  KryzzEvolutionRust\bin\kryzz.exe --json desktop --check
+  KryzzEvolutionRust\bin\kryzz.exe --json library list --scope builtin
+  KryzzEvolutionRust\bin\kryzz.exe desktop
+
+To install or update close all Kryzz processes, then run install.cmd from the
+verified directory. The installer adds the native bin directory to the start of
+your user PATH if absent. It can take precedence over a previous user CLI.
+Open a new CMD window. Run where.exe kryzz and check the first result.
+Use "%LOCALAPPDATA%\KryzzEvolutionRust\bin\kryzz.exe" if another command wins.
+Run kryzz for the CLI or kryzz desktop for the companion.
+
+To return to an earlier approved build, close Kryzz, verify the older ZIP and
+run kryzz-rust-setup.exe rollback from that extracted directory. Never use an
+old build with incompatible newer state. Back up private projects separately.
+To uninstall, use kryzz-rust-setup.exe uninstall from a verified extraction.
+Only managed files and our user PATH entry are removed. Projects, older
+editions, other CLI installs and the extracted package are left alone.
+
+If setup stops after an interruption, preserve the destination, .previous and
+.setup directories under Local AppData. Review them before any further setup.

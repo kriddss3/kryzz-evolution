@@ -231,7 +231,7 @@ impl Workbench {
         let y = r.bottom() - 60. * k;
         rule(ui, x + gap, r.right() - gap, y);
         let footer = rect(x + 6., y + 4., r.width() - 12., r.bottom() - y - 8.);
-        let res = tap(ui, footer, "about", "Offline fixture · settings", true);
+        let res = tap(ui, footer, "about", self.cli.core().label(), true);
         icon(
             ui.painter(),
             pos2(if small { center } else { x + 38. * k }, footer.center().y),
@@ -248,7 +248,7 @@ impl Workbench {
                     r.width() - 65. * k,
                     footer.height(),
                 ),
-                "Offline fixture",
+                self.cli.core().label(),
                 17. * k,
                 WHITE,
             )
@@ -256,7 +256,7 @@ impl Workbench {
         if res.clicked() {
             self.visit(Page::Settings)
         }
-        res.on_hover_text("Offline fixture · no model calls");
+        res.on_hover_text("Select core in Settings · offline fixture only");
     }
 
     fn bar(&mut self, ui: &Ui, r: Rect, k: f32) {
@@ -285,7 +285,13 @@ impl Workbench {
             .as_str()
             .unwrap_or("Routes")
             .to_string();
-        let branch = self.branch.clone().unwrap_or_else(|| "No branch".into());
+        let branch = self.branch.clone().unwrap_or_else(|| {
+            if self.cli.is_native() {
+                "Rust preview".into()
+            } else {
+                "No branch".into()
+            }
+        });
         let items = [
             (
                 Icon::Folder,
@@ -293,7 +299,16 @@ impl Workbench {
                 0.24,
                 "Open desktop projects",
             ),
-            (Icon::Branch, branch, 0.24, "Source branch and fixture pin"),
+            (
+                Icon::Branch,
+                branch,
+                0.24,
+                if self.cli.is_native() {
+                    "Rust preview and fixture pin"
+                } else {
+                    "Source branch and fixture pin"
+                },
+            ),
             (Icon::Triad, model, 0.24, "Configure app model presets"),
             (
                 Icon::Dot,
@@ -467,6 +482,8 @@ impl Workbench {
             "PAUSED"
         } else if self.paused() {
             "PAUSE QUEUED"
+        } else if self.cli.is_native() {
+            "RUST  /  OFFLINE FIXTURE"
         } else {
             "OFFLINE FIXTURE"
         };
@@ -1119,9 +1136,27 @@ impl Workbench {
             )
         } else {
             [
-                ("Engine", "Kryzz", "Method", backend),
+                (
+                    "Engine",
+                    if self.cli.is_native() {
+                        "Rust"
+                    } else {
+                        "Kryzz"
+                    },
+                    "Method",
+                    backend,
+                ),
                 ("Reviewer", "Rules", "Tactic", rule_id),
-                ("Verifier", "Kryzz", "Gate", "Paired"),
+                (
+                    "Verifier",
+                    if self.cli.is_native() {
+                        "Rust"
+                    } else {
+                        "Kryzz"
+                    },
+                    "Gate",
+                    "Paired",
+                ),
             ][i]
         };
         let values = [(l1, v1.to_string()), (l2, v2.to_string())];

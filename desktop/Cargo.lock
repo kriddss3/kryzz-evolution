@@ -1579,6 +1579,7 @@ dependencies = [
  "eframe",
  "kryzz-skills",
  "png",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",

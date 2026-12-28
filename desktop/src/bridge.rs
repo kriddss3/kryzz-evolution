@@ -87,6 +87,7 @@ fn validate_run(run: &Value, key: &str) -> Result<()> {
 
 #[derive(Clone, Debug)]
 pub struct Cli {
+    pub runtime: crate::runtime::Runtime,
     pub root: Option<PathBuf>,
     pub home: PathBuf,
     pub project: String,
@@ -96,6 +97,7 @@ pub struct Cli {
 pub struct Snapshot {
     pub status: Value,
     pub routes: Value,
+    pub plan: Value,
     pub skills: Value,
     pub run: Value,
     pub proposal: Value,
@@ -105,6 +107,11 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    /// Pin exactly the receipt the confirmation dialog displayed. The CLI
+    /// still recomputes its own evidence before promotion.
+    pub fn reviewed(&self) -> String {
+        diff::digest(&self.proposal.to_string())
+    }
     pub fn state(&self) -> &str {
         self.proposal["state"].as_str().unwrap_or("idle")
     }
@@ -131,9 +138,9 @@ pub enum Action {
     Run,
     Replay,
     Verify(String),
-    Approve(String),
-    Reject(String),
-    Rollback,
+    Approve(String, String),
+    Reject(String, String),
+    Rollback(String),
     Resume,
     Save(Route),
 }
@@ -171,7 +178,7 @@ fn private_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn link(p: &Path) -> bool {
+pub(crate) fn link(p: &Path) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -355,6 +362,28 @@ fn decode(exit: Option<i32>, data: &[u8]) -> Result<Value> {
     Err("Unexpected exit code. Inspect project state before retrying.".into())
 }
 
+fn native_receipt(command: &str, exit: Option<i32>, data: &[u8]) -> Result<Value> {
+    let receipt = decode(exit, data)?;
+    let run_result = || {
+        receipt["passed"]
+            .as_bool()
+            .is_some_and(|passed| exit == Some(if passed { 0 } else { 1 }))
+    };
+    let valid = match command {
+        "inspect" if receipt.get("passed").is_some() => run_result(),
+        "run" => run_result(),
+        "evolve" => matches!(
+            (receipt["state"].as_str(), exit),
+            (Some("eligible"), Some(0)) | (Some("rejected"), Some(1))
+        ),
+        _ => exit == Some(0),
+    };
+    if !valid {
+        return Err("Native exit status disagrees with the receipt.".into());
+    }
+    Ok(receipt)
+}
+
 fn id(v: &Value) -> Result<&str> {
     v.as_str()
         .filter(|s| valid_slug(s))
@@ -368,6 +397,7 @@ impl Cli {
             .or_else(|| env::home_dir().map(|p| p.join(".kryzz-desktop")))
             .unwrap_or_default();
         Self {
+            runtime: Default::default(),
             home,
             project,
             root,
@@ -441,12 +471,15 @@ impl Cli {
                 );
             }
         }
+        self.check_separation()?;
         private_dir(&self.home)?;
         let folder = self.folder();
         if link(&folder) {
             return Err(IO_ERROR.into());
         }
         for name in [
+            "native-state.json",
+            "native.lock",
             "state.sqlite",
             "state.sqlite-journal",
             "state.sqlite-shm",
@@ -462,6 +495,65 @@ impl Cli {
     }
 
     fn command(&self, exe: &Path, args: &[&str], json: bool) -> Result<Command> {
+        if self.is_native() {
+            let bin = self.binding()?.checked()?;
+            let mut command = Command::new(bin);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                command.creation_flags(0x08000000);
+            }
+            command
+                .env_clear()
+                .current_dir(&self.home)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+            #[cfg(windows)]
+            for key in ["SystemRoot", "WINDIR", "TEMP", "TMP"] {
+                if let Some(value) = env::var_os(key) {
+                    command.env(key, value);
+                }
+            }
+            if !json && args == ["--version"] {
+                command.arg("--version");
+                return Ok(command);
+            }
+            if !json
+                || !matches!(
+                    args.first(),
+                    Some(
+                        &("providers"
+                            | "status"
+                            | "skills"
+                            | "app"
+                            | "task"
+                            | "run"
+                            | "inspect"
+                            | "review"
+                            | "evolve"
+                            | "approve"
+                            | "reject"
+                            | "rollback"
+                            | "stop"
+                            | "resume")
+                    )
+                )
+            {
+                return Err("Unsupported Rust bridge operation.".into());
+            }
+            if args[0] == "app"
+                && !matches!(args.get(1), Some(&("route" | "routes" | "engine-plan")))
+            {
+                return Err("Live engine execution is unavailable in this preview.".into());
+            }
+            command
+                .arg("--home")
+                .arg(&self.home)
+                .args(["-p", &self.project, "--json"])
+                .args(args);
+            return Ok(command);
+        }
         let (python, launcher, root) = executable(self.root.as_deref(), exe)?;
         let mut c = Command::new(python);
         #[cfg(windows)]
@@ -509,7 +601,12 @@ impl Cli {
 
     fn invoke(&self, args: &[&str], json: bool) -> Result<(Option<i32>, Vec<u8>)> {
         let mut c = self.command(&env::current_exe().map_err(|_| CLI_MISSING)?, args, json)?;
-        let mut proc = c.spawn().map_err(|_| CLI_MISSING)?;
+        let unavailable = if self.is_native() {
+            "Rust CLI unavailable or incompatible. Check the selected binary in Settings."
+        } else {
+            CLI_MISSING
+        };
+        let mut proc = c.spawn().map_err(|_| unavailable)?;
         let out = read_pipe(proc.stdout.take().unwrap());
         let err = read_pipe(proc.stderr.take().unwrap());
         let limit = if args.first() == Some(&"evolve") {
@@ -554,18 +651,24 @@ impl Cli {
             if exit == Some(130) {
                 return Err("Interrupted. Inspect state before resuming.".into());
             }
-            return Err(CLI_MISSING.into());
+            return Err(unavailable.into());
         }
         Ok((exit, bytes))
     }
 
     fn json(&self, args: &[&str]) -> Result<Value> {
         let (exit, buf) = self.invoke(args, true)?;
+        if self.is_native() {
+            return native_receipt(args.first().ok_or(STALE)?, exit, &buf);
+        }
         decode(exit, &buf)
     }
 
     fn text(&self, args: &[&str]) -> Result<String> {
-        let (_, buf) = self.invoke(args, false)?;
+        let (code, buf) = self.invoke(args, false)?;
+        if code != Some(0) {
+            return Err("CLI version check failed.".into());
+        }
         String::from_utf8(buf).map_err(|_| "Non-UTF-8 CLI response.".into())
     }
 
@@ -583,6 +686,88 @@ impl Cli {
             }
         }
         Catalog::unknown()
+    }
+
+    fn version(&self) -> Result<String> {
+        let version = self.text(&["--version"])?.trim().to_owned();
+        if self.is_native() {
+            if version != crate::runtime::RUST_VERSION {
+                return Err(
+                    "Unsupported Rust CLI version. Use the reviewed 0.3.0-rust.1 pair.".into(),
+                );
+            }
+        } else if !version.starts_with("0.2.") && !version.starts_with("0.3.") {
+            return Err("Use a compatible v0.2 or v0.3 legacy harness.".into());
+        }
+        Ok(version)
+    }
+
+    // The current Rust preview has no capabilities command. Pair an exact
+    // version with the shapes of its documented, non-executing JSON reads.
+    // Do this before mutating a project. No model probing or app execution.
+    fn probe(&self) -> Result<(String, Catalog)> {
+        let version = self.version()?;
+        let catalog = self.catalog(&version);
+        if self.is_native() {
+            if !["manual", "rules", "opencode"]
+                .iter()
+                .all(|k| catalog.providers.iter().any(|p| p.id == *k))
+            {
+                return Err("The native provider directory is missing or incompatible.".into());
+            }
+            self.status()?;
+            self.native_plan(&self.json(&["app", "routes"])?, &self.json(&["skills"])?)?;
+        }
+        Ok((version, catalog))
+    }
+
+    fn native_plan(&self, routes: &Value, skills: &Value) -> Result<Value> {
+        if !self.is_native() {
+            return Ok(Value::Null);
+        }
+        let plan = self.json(&["app", "engine-plan", "--max-calls", "3"])?;
+        let valid = crate::catalog::ROLES.iter().all(|k| {
+            routes[*k]["role"] == *k
+                && routes[*k]["provider"].as_str().is_some_and(valid_slug)
+                && routes[*k]["model"]
+                    .as_str()
+                    .is_some_and(crate::catalog::valid_model)
+        });
+        if !valid
+            || !skills["history"].is_object()
+            || !skills["active"].is_object()
+            || plan["invocations"].as_array().is_none_or(|v| v.len() > 3)
+            || !plan["requires_spend"].is_boolean()
+        {
+            return Err(
+                "The Rust CLI lacks a required offline capability. Check the paired build.".into(),
+            );
+        }
+        Ok(plan)
+    }
+
+    pub fn learned_records(&self) -> Result<Vec<kryzz_skills::Record>> {
+        if !self.is_native() || !valid_slug(&self.project) {
+            return Err("Select a native project.".into());
+        }
+        self.check_separation()?;
+        let path = self.folder().join("native-state.json");
+        if path.ancestors().any(link) {
+            return Err(IO_ERROR.into());
+        }
+        if !path.try_exists().map_err(|_| IO_ERROR)? {
+            return Ok(vec![]);
+        }
+        if !path.is_file() {
+            return Err(IO_ERROR.into());
+        }
+        self.version()?;
+        crate::native_lessons::read(&self.project, |args| {
+            if !matches!(args, ["status"] | ["skills"] | ["inspect", _]) {
+                return Err("Unsupported lesson read.".into());
+            }
+            self.json(args)
+        })
     }
 
     fn status(&self) -> Result<Value> {
@@ -655,7 +840,9 @@ impl Cli {
         let status = self.status()?;
         let routes = self.json(&["app", "routes"])?;
         let skills = self.json(&["skills"])?;
+        let plan = self.native_plan(&routes, &skills)?;
         let mut s = Snapshot {
+            plan,
             status,
             routes,
             skills,
@@ -752,6 +939,7 @@ impl Cli {
 
     pub fn stop(&self) -> Result<()> {
         self.prepare()?;
+        self.version()?;
         self.status()?;
         if self.json(&["stop"])?["stopped"] != true {
             return Err("Project stop could not be verified.".into());
@@ -765,12 +953,8 @@ impl Cli {
         mut phase: impl FnMut(Phase) -> Result<()>,
     ) -> Result<Snapshot> {
         self.prepare()?;
-        let version = self.text(&["--version"])?.trim().to_string();
-        if !version.starts_with("0.2.") && !version.starts_with("0.3.") {
-            return Err("Use a compatible v0.2 or v0.3 harness.".into());
-        }
-        let registry = self.catalog(&version);
-        let approving = matches!(action, Action::Approve(_));
+        let (version, registry) = self.probe()?;
+        let approving = matches!(action, Action::Approve(..));
         match action {
             Action::Load => {}
             Action::Resume => {
@@ -838,22 +1022,33 @@ impl Cli {
                     "repair",
                 ])?;
             }
-            Action::Approve(pid) | Action::Reject(pid) => {
+            Action::Approve(pid, reviewed) | Action::Reject(pid, reviewed) => {
                 let status = self.status()?;
                 let proposal = self.inspect_proposal(&status, &pid)?;
+                if diff::digest(&proposal.to_string()) != reviewed || status["stopped"] == true {
+                    return Err(STALE.into());
+                }
                 if approving {
                     if proposal["state"] != "eligible" {
                         return Err("This proposal is not eligible.".into());
                     }
                     self.pin(&status)?;
-                    self.json(&["approve", &pid])?;
+                    let result = self.json(&["approve", &pid])?;
+                    if self.is_native()
+                        && (result["state"] != "approved"
+                            || result["proposal"] != pid
+                            || result["key"] != "retry-bounds"
+                            || result["version"] != 1)
+                    {
+                        return Err(STALE.into());
+                    }
                     phase(Phase::Build)?;
                     self.run_once()?;
                 } else {
                     self.json(&["reject", &pid])?;
                 }
             }
-            Action::Rollback => {
+            Action::Rollback(reviewed) => {
                 let status = self.status()?;
                 if status["active"]["retry-bounds"] != 1 {
                     return Err("No active demo lesson to roll back.".into());
@@ -862,10 +1057,21 @@ impl Cli {
                     .as_object()
                     .and_then(|m| m.keys().next())
                     .ok_or(STALE)?;
-                if self.inspect_proposal(&status, pid)?["state"] != "approved" {
+                let current = self.inspect_proposal(&status, pid)?;
+                if current["state"] != "approved"
+                    || diff::digest(&current.to_string()) != reviewed
+                    || status["stopped"] == true
+                {
                     return Err(STALE.into());
                 }
-                self.json(&["rollback", "retry-bounds", "--to", "0"])?;
+                let result = self.json(&["rollback", "retry-bounds", "--to", "0"])?;
+                if self.is_native()
+                    && (result["active"] != 0
+                        || result["previous"] != 1
+                        || result["key"] != "retry-bounds")
+                {
+                    return Err(STALE.into());
+                }
             }
             Action::Replay => {
                 let status = self.status()?;
@@ -880,6 +1086,24 @@ impl Cli {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_exit_and_receipt_must_agree_on_the_specific_action() {
+        let failed = br#"{"passed":false}"#;
+        let passed = br#"{"passed":true}"#;
+        let rejected = br#"{"state":"rejected"}"#;
+        for cmd in ["inspect", "run"] {
+            assert!(native_receipt(cmd, Some(1), failed).is_ok());
+            assert!(native_receipt(cmd, Some(0), passed).is_ok());
+            assert!(native_receipt(cmd, Some(1), passed).is_err());
+            assert!(native_receipt(cmd, Some(0), failed).is_err());
+        }
+        assert!(native_receipt("evolve", Some(1), rejected).is_ok());
+        assert!(native_receipt("evolve", Some(0), rejected).is_err());
+        assert!(native_receipt("approve", Some(1), rejected).is_err());
+        assert!(native_receipt("status", Some(1), failed).is_err());
+        assert!(native_receipt("run", Some(0), b"{}").is_err());
+    }
 
     fn test_harness() -> PathBuf {
         env::var_os("KRYZZ_TEST_HARNESS")
@@ -958,6 +1182,7 @@ mod tests {
     fn provider_directory_and_presets_round_trip() {
         let tmp = tempfile::tempdir().unwrap();
         let c = Cli {
+            runtime: Default::default(),
             home: tmp.path().join("demo state"),
             root: Some(test_harness()),
             project: "routing".into(),
@@ -1112,6 +1337,7 @@ mod tests {
     fn missing_harness_and_invalid_project_block() {
         let tmp = tempfile::tempdir().unwrap();
         let mut c = Cli {
+            runtime: Default::default(),
             home: tmp.path().to_owned(),
             root: Some(tmp.path().into()),
             project: "test".into(),
@@ -1129,6 +1355,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(tmp.path(), tmp.path().join("project-demo")).unwrap();
         let c = Cli {
+            runtime: Default::default(),
             home: tmp.path().into(),
             root: None,
             project: "demo".into(),
@@ -1142,6 +1369,7 @@ mod tests {
         let alias = tmp.path().join("alias");
         std::os::unix::fs::symlink(tmp.path(), &alias).unwrap();
         let mut c = Cli {
+            runtime: Default::default(),
             home: alias.join("new"),
             root: None,
             project: "demo".into(),
@@ -1162,6 +1390,7 @@ mod tests {
     fn interrupted_before_verify_can_resume_once() {
         let tmp = tempfile::tempdir().unwrap();
         let c = Cli {
+            runtime: Default::default(),
             home: tmp.path().join("private space"),
             root: Some(test_harness()),
             project: "interrupted".into(),
@@ -1201,6 +1430,7 @@ mod tests {
     fn similarly_named_suite_is_not_a_desktop_project() {
         let tmp = tempfile::tempdir().unwrap();
         let c = Cli {
+            runtime: Default::default(),
             home: tmp.path().to_owned(),
             root: Some(test_harness()),
             project: "other".into(),
@@ -1218,6 +1448,7 @@ mod tests {
     fn offline_end_to_end() {
         let tmp = tempfile::tempdir().unwrap();
         let mut c = Cli {
+            runtime: Default::default(),
             home: tmp.path().join("private space"),
             root: Some(test_harness()),
             project: "test".into(),
@@ -1240,12 +1471,15 @@ mod tests {
         route.model = "local/demo-model".into();
         let s = c.execute(Action::Save(route), |_| Ok(())).unwrap();
         assert_eq!(s.routes["build"]["model"], "local/demo-model");
-        let s = c.execute(Action::Approve(pid), |_| Ok(())).unwrap();
+        let s = c
+            .execute(Action::Approve(pid, s.reviewed()), |_| Ok(()))
+            .unwrap();
         assert_eq!(s.state(), "approved");
         assert!(s.active());
         assert_eq!(s.checks(), [true; 10]);
         assert_eq!(s.run["used"][0], "retry-bounds@1");
         assert_eq!(s.run["metrics"]["cost_usd"], 0);
+        let rollback_receipt = s.reviewed();
         let rows = s.rows.unwrap();
         assert_eq!(rows.iter().filter(|r| r.sign == '+').count(), 2);
         assert_eq!(rows.iter().filter(|r| r.sign == '-').count(), 2);
@@ -1253,7 +1487,10 @@ mod tests {
         assert!(c.execute(Action::Load, |_| Ok(())).unwrap().stopped());
         assert!(c.execute(Action::Replay, |_| Ok(())).is_err());
         assert!(!c.execute(Action::Resume, |_| Ok(())).unwrap().stopped());
-        assert!(!c.execute(Action::Rollback, |_| Ok(())).unwrap().active());
+        assert!(!c
+            .execute(Action::Rollback(rollback_receipt), |_| Ok(()))
+            .unwrap()
+            .active());
         assert_eq!(
             c.execute(Action::Replay, |_| Ok(())).unwrap().run["passed"],
             false
@@ -1262,7 +1499,7 @@ mod tests {
         let p = c.execute(Action::Run, |_| Ok(())).unwrap();
         let s = c
             .execute(
-                Action::Reject(id(&p.proposal["id"]).unwrap().into()),
+                Action::Reject(id(&p.proposal["id"]).unwrap().into(), p.reviewed()),
                 |_| Ok(()),
             )
             .unwrap();

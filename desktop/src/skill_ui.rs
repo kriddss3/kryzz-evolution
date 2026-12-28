@@ -27,6 +27,7 @@ enum Popup {
 pub struct LibraryView {
     pub offer: bool,
     source: Library,
+    native: Option<Cli>,
     snapshot: Option<Arc<Snapshot>>,
     loading: bool,
     receiver: Option<mpsc::Receiver<kryzz_skills::Result<Snapshot>>>,
@@ -87,12 +88,19 @@ impl LibraryView {
             project_home: cli.home.clone(),
             ..Library::default()
         };
-        if std::env::var_os("KRYZZ_DESKTOP_HOME").is_some() {
-            source.home = cli.home.clone()
+        if cli.is_native() {
+            // skills-core v1 requires an absolute path for its legacy reader.
+            // An empty path disables that reader before any filesystem access.
+            // Native lessons are fetched exclusively through the paired CLI.
+            source.project_home = PathBuf::new();
+        }
+        if let Some(home) = std::env::var_os("KRYZZ_DESKTOP_HOME") {
+            source.home = PathBuf::from(home)
         } else if let Some(root) = std::env::var_os("KRYZZ_HOME") {
             source.home = PathBuf::from(root);
         }
         Self {
+            native: cli.is_native().then(|| cli.clone()),
             offer: true,
             source,
             snapshot: None,
@@ -114,7 +122,13 @@ impl LibraryView {
         self.offer = false;
         self.popup = None;
     }
+    pub fn working(&self) -> bool {
+        self.receiver.is_some()
+    }
     pub fn switch(&mut self, name: &str) {
+        if let Some(cli) = &mut self.native {
+            cli.project = name.into();
+        }
         self.source.project = name.into();
         self.snapshot = None;
         self.receiver = None;
@@ -154,6 +168,10 @@ impl LibraryView {
                 self.snapshot = Some(Arc::new(doc));
             }
             Err(e) => {
+                // A failed refresh must never leave an older activation on screen.
+                if self.native.is_some() {
+                    self.snapshot = None;
+                }
                 self.status = format!("Blocked  /  {e}");
             }
         }
@@ -174,9 +192,22 @@ impl LibraryView {
             "Reading the local library…"
         }
         .into();
-        let (source, ctx) = (self.source.clone(), ctx.clone());
+        let (source, ctx, native) = (self.source.clone(), ctx.clone(), self.native.clone());
         thread::spawn(move || {
-            let _ = tx.send(source.execute(action));
+            let result = source.execute(action).map(|mut doc| {
+                if let Some(cli) = native {
+                    doc.items.retain(|r| r.scope != "learned");
+                    match cli.learned_records() {
+                        Ok(rows) => {
+                            doc.learned_note.clear();
+                            doc.items.extend(rows);
+                        }
+                        Err(e) => doc.learned_note = format!("Rust lessons unavailable. {e}"),
+                    }
+                }
+                doc
+            });
+            let _ = tx.send(result);
             ctx.request_repaint()
         });
     }
@@ -870,6 +901,7 @@ mod tests {
     fn accesskit_names_the_tabs_actions_and_real_library_records() {
         let dir = tempfile::tempdir().unwrap();
         let cli = Cli {
+            runtime: Default::default(),
             root: None,
             home: dir.path().to_owned(),
             project: "ui-test".into(),

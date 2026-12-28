@@ -6,8 +6,13 @@ mod bridge;
 mod catalog;
 mod diff;
 mod graph;
+mod native_events;
+mod native_lessons;
+#[cfg(test)]
+mod native_tests;
 mod paint;
 mod panels;
+mod runtime;
 mod skill_ui;
 mod workspace;
 
@@ -17,6 +22,10 @@ use std::{env, path::PathBuf};
 #[derive(Default)]
 struct Options {
     root: Option<PathBuf>,
+    core: Option<runtime::Core>,
+    rust_cli: Option<PathBuf>,
+    rust_sha256: Option<String>,
+    rust_home: Option<PathBuf>,
     project: Option<String>,
     skills: bool,
     compact: bool,
@@ -34,6 +43,30 @@ fn options() -> Result<Options, String> {
                 o.root = Some(PathBuf::from(
                     args.next().ok_or("Missing trusted harness directory.")?,
                 ))
+            }
+            Some("--core") if o.core.is_none() => {
+                o.core = Some(match args.next().as_deref().and_then(|s| s.to_str()) {
+                    Some("rust") => runtime::Core::Rust,
+                    Some("legacy") => runtime::Core::Legacy,
+                    _ => return Err("Choose --core rust or --core legacy.".into()),
+                });
+            }
+            Some("--rust-cli") if o.rust_cli.is_none() => {
+                o.rust_cli = Some(PathBuf::from(
+                    args.next().ok_or("Missing absolute Rust CLI filename.")?,
+                ))
+            }
+            Some("--rust-home") if o.rust_home.is_none() => {
+                o.rust_home = Some(PathBuf::from(
+                    args.next().ok_or("Missing absolute native home.")?,
+                ))
+            }
+            Some("--rust-sha256") if o.rust_sha256.is_none() => {
+                o.rust_sha256 = Some(
+                    args.next()
+                        .and_then(|s| s.into_string().ok())
+                        .ok_or("Missing Rust CLI SHA-256.")?,
+                )
             }
             Some("--project") => {
                 let id = args
@@ -58,11 +91,14 @@ fn options() -> Result<Options, String> {
                 o.capture = Some(p);
             }
             Some("--help") | Some("-h") => {
-                println!("kryzz-desktop [--harness TRUSTED_SOURCE_ROOT] [--project ID] [--skills] [--compact | --wide] [--reduced-motion] [--capture NEW.png]\nPress F10 to capture this window once when --capture is set.");
+                println!("kryzz-desktop [--core rust|legacy] [--rust-cli ABSOLUTE_PATH --rust-sha256 VERIFIED_DIGEST] [--rust-home DIRECTORY] [--harness TRUSTED_LEGACY_ROOT] [--project ID] [--skills] [--compact | --wide] [--reduced-motion] [--capture NEW.png]\nPress F10 to capture this window once when --capture is set.");
                 std::process::exit(0);
             }
             _ => return Err("Unknown argument. Use --help.".into()),
         }
+    }
+    if o.rust_cli.is_some() != o.rust_sha256.is_some() {
+        return Err("Supply both --rust-cli and --rust-sha256.".into());
     }
     Ok(o)
 }

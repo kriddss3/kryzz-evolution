@@ -2,6 +2,12 @@
 
 This native Rust workbench runs the Kryzz CLI on a bundled, synthetic retry-policy task. Start with **Run offline**. When the baseline misses its boundary cases, Kryzz proposes a lesson and evaluates it against paired tasks. Open **Review** to inspect the evidence. Only **Approve & replay** activates the rule. The app keeps the patch in the project receipt and leaves the source tree untouched.
 
+## Rust CLI source preview
+
+Use [the pairing instructions](NATIVE_BRIDGE.md) to run the GUI with the verified `0.3.0-rust.1` executable. **Settings → Project runtime** switches between the Rust preview and the legacy Python CLI. The Rust path launches the native executable directly and reads approved task lessons from the same CLI. The built-in retry fixture runs entirely offline.
+
+See [verification](NATIVE_TESTING.md), [learned history](NATIVE_LESSONS.md) and [native engine events](NATIVE_EVENTS.md). The [separate native Windows installer](rust-package/README.md) is release-gated. There is no approved four-binary distribution yet. Keep the existing Windows distribution in place.
+
 ## Skills source preview
 
 This branch also requires the adjacent [Rust skills crate](../skills-core/README.md) to build. The new sidebar section separates bundled references, personal imports and the selected project's approved lessons. On launch choose **Review** to inspect updates or **Later** to return to the session. The check is offline by default. No document can run a hook, enable itself or bypass project approval. Use `--skills` to open this view directly.

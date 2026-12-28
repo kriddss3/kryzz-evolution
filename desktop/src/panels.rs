@@ -326,6 +326,17 @@ impl Workbench {
 
     fn provider_panel(&mut self, ui: &mut Ui) {
         ui.heading("App route presets");
+        if self.cli.is_native() {
+            small(ui,"Rust preview · local presets only. OpenCode, model requests and Parallel search cannot run in this build.");
+            if let Some(n) = self.data.plan["invocations"].as_array().map(Vec::len) {
+                row(ui, "Planned roles", &format!("{n} automatic · 0 executed"));
+                row(
+                    ui,
+                    "Spend required",
+                    &pretty(&self.data.plan["requires_spend"]),
+                );
+            }
+        }
         ui.label("Saving a preset only updates this project's CLI settings. Offline repair and the deterministic checker stay fixed for this fixture.");
         small(ui, &self.data.catalog.source);
         section(ui, "SELECT ROLE");
@@ -525,7 +536,51 @@ impl Workbench {
     }
 
     fn settings_panel(&mut self, ui: &mut Ui) {
-        ui.heading("Display");
+        use crate::runtime::Core;
+        ui.heading("Project runtime");
+        let current = self.cli.core();
+        let mut next = current;
+        let available = self.idle() && !self.library.working();
+        ui.horizontal_wrapped(|ui| {
+            ui.add_enabled_ui(
+                available && (self.cores.paired() || current == Core::Rust),
+                |ui| {
+                    ui.selectable_value(&mut next, Core::Rust, Core::Rust.label());
+                },
+            );
+            ui.add_enabled_ui(available && !self.cores.packaged, |ui| {
+                ui.selectable_value(&mut next, Core::Legacy, Core::Legacy.label());
+            });
+        });
+        if current != next {
+            self.switch_core(next)
+        }
+        small(ui,"Changing the core clears this view and keeps each project in its own directory. Load the selected project to verify the pairing.");
+        if self.cli.is_native() {
+            if let Ok(binding) = self.cli.binding() {
+                row(ui, "CLI file", &binding.path.display().to_string());
+                row(ui, "Expected SHA-256", &binding.sha256);
+            }
+            if self.data.loaded() {
+                row(ui, "Verified core", &self.data.version);
+                row(
+                    ui,
+                    "Capabilities",
+                    "Offline runs, paired checks, approval, rollback, routes and learned records",
+                );
+                row(ui, "Engine events", "No live transport in this preview");
+            } else {
+                small(
+                    ui,
+                    "The CLI digest and capabilities are checked when loading a project.",
+                )
+            }
+            small(ui,"The Rust preview launches the paired Rust CLI directly. External models, Docker tasks and search are unavailable here.");
+        }
+        if !self.cores.paired() {
+            small(ui, crate::runtime::MISSING)
+        }
+        section(ui, "DISPLAY");
         ui.checkbox(&mut self.reduced, "Reduce motion");
         small(
             ui,
@@ -556,16 +611,18 @@ impl Workbench {
             },
         );
         row(ui, "State", &self.cli.home.display().to_string());
-        row(
-            ui,
-            "Source",
-            &self
-                .cli
-                .root
-                .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "Installed package".into()),
-        );
+        if !self.cli.is_native() {
+            row(
+                ui,
+                "Source",
+                &self
+                    .cli
+                    .root
+                    .as_ref()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| "Installed package".into()),
+            );
+        }
         small(ui,"This build runs only the bundled retry task. It sends no prompts, reads no provider credentials and launches no live models.");
         if ui
             .add_enabled(self.idle(), Button::new("Check CLI and load project"))
@@ -610,7 +667,13 @@ impl Workbench {
 
     fn receipts_panel(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
-            for (i, name) in ["Run", "Proposal", "Routes", "Skills"].iter().enumerate() {
+            for (i, name) in ["Run", "Proposal", "Routes", "Skills", "Engine plan"]
+                .iter()
+                .enumerate()
+            {
+                if i == 4 && !self.cli.is_native() {
+                    continue;
+                }
                 ui.selectable_value(&mut self.receipt, i, *name);
             }
         });
@@ -619,6 +682,7 @@ impl Workbench {
             &self.data.proposal,
             &self.data.routes,
             &self.data.skills,
+            &self.data.plan,
         ][self.receipt];
         if record.is_null() {
             ui.label("No receipt available yet.");
@@ -652,6 +716,7 @@ impl Workbench {
                     ui.heading("Review lesson");
                     row(ui,"Project",&self.cli.project);
                     row(ui,"Proposal",&id);
+                    row(ui,"Core",self.cli.core().label());
                     ui.monospace(pretty(&self.data.proposal["candidate"]["body"]));
                     splits(ui,&self.data.proposal);
                     let eligible=self.data.state()=="eligible";
@@ -661,8 +726,8 @@ impl Workbench {
                     ui.horizontal_wrapped(|ui|{
                         if ui.button("Cancel").clicked(){self.dialog=None}
                         let ok=self.idle() && !self.data.stopped();
-                        if ui.add_enabled(ok,Button::new("Reject")).clicked(){self.launch(Action::Reject(id.clone()),ctx)}
-                        if eligible && ui.add_enabled(ok,Button::new("Approve & replay")).clicked(){self.visit(Page::Sessions);self.launch(Action::Approve(id),ctx)}
+                        if ui.add_enabled(ok,Button::new("Reject")).clicked(){self.launch(Action::Reject(id.clone(), self.data.reviewed()),ctx)}
+                        if eligible && ui.add_enabled(ok,Button::new("Approve & replay")).clicked(){self.visit(Page::Sessions);self.launch(Action::Approve(id,self.data.reviewed()),ctx)}
                     });
                 }
                 Dialog::Rollback|Dialog::Resume=>{
@@ -672,11 +737,12 @@ impl Workbench {
                     ui.label(if rollback{"Deactivate retry-bounds@1 for future runs. Receipts and earlier diffs stay available."}else{"Clear the project stop marker. This will not restart a run or reopen consumed holdout cases."});
                     ui.horizontal(|ui|{
                         if ui.button("Cancel").clicked(){self.dialog=None}
-                        if ui.add_enabled(self.idle(),Button::new(if rollback{"Disable lesson"}else{"Clear stop"})).clicked(){self.launch(if rollback{Action::Rollback}else{Action::Resume},ctx)}
+                        if ui.add_enabled(self.idle(),Button::new(if rollback{"Disable lesson"}else{"Clear stop"})).clicked(){self.launch(if rollback{Action::Rollback(self.data.reviewed())}else{Action::Resume},ctx)}
                     });
                 }
                 Dialog::Snapshot=>{
                     ui.heading("Source snapshot");
+                    row(ui,"Core",self.cli.core().label());
                     row(ui,"Git branch",self.branch.as_deref().unwrap_or("Unavailable"));
                     row(ui,"Task","retry-v1 / retry");
                     row(ui,"Suite SHA-256",&diff::digest(diff::SUITE));

@@ -57,6 +57,10 @@ pub enum Dialog {
 }
 
 enum Event {
+    Agents(
+        Arc<AtomicU8>,
+        std::result::Result<Vec<crate::graph::Agent>, &'static str>,
+    ),
     Recovered(Box<Snapshot>, String),
     Prerequisite(Phase),
     Phase(Phase),
@@ -65,8 +69,42 @@ enum Event {
     Stopped(Result<()>),
 }
 
+// Intentionally not registered on the offline rust.1 CLI. Only a trusted
+// supervisor may provide this dedicated, time-bounded pipe. Never parse
+// arbitrary CLI stdout, local files, model responses or provider settings.
+#[allow(
+    dead_code,
+    reason = "The reviewed offline preview has no native engine pipe yet."
+)]
+fn follow_engine(
+    mut pipe: impl std::io::BufRead,
+    run: &str,
+    launch: &Arc<AtomicU8>,
+    tx: &Sender<Event>,
+    ctx: &Context,
+) -> Result<()> {
+    let mut stream = crate::native_events::NativeEvents::new(run)?;
+    loop {
+        if launch.load(Ordering::Acquire) == 2 {
+            return Err("Cancelled native stream.".into());
+        }
+        let (snapshot, error) = match stream.read_next(&mut pipe) {
+            Ok(true) => (Ok(stream.agents()), None),
+            Ok(false) => return Ok(()),
+            Err(e) => (Err(e), Some(e)),
+        };
+        tx.send(Event::Agents(launch.clone(), snapshot))
+            .map_err(|_| "Window closed.")?;
+        ctx.request_repaint();
+        if let Some(e) = error {
+            return Err(e.into());
+        }
+    }
+}
+
 pub struct Workbench {
     pub cli: Cli,
+    pub cores: crate::runtime::Cores,
     pub data: Snapshot,
     pub page: Page,
     pub dialog: Option<Dialog>,
@@ -103,11 +141,16 @@ impl Workbench {
     pub(super) fn new(o: Options, ctx: &Context) -> Self {
         let (tx, rx) = mpsc::channel();
         let load = o.project.is_some();
-        let cli = Cli::new(o.root, o.project.unwrap_or_else(|| "retry-lab".into()));
+        let cores = crate::runtime::Cores::from_options(&o);
+        let cli = cores.select(
+            cores.primary,
+            o.project.unwrap_or_else(|| "retry-lab".into()),
+        );
         let mut app = Self {
             projects: cli.projects(),
             branch: cli.branch(),
             library: crate::skill_ui::LibraryView::new(&cli),
+            cores,
             cli,
             data: Snapshot::default(),
             page: Page::Sessions,
@@ -196,8 +239,32 @@ impl Workbench {
         self.visit(Page::Providers)
     }
 
+    pub fn switch_core(&mut self, kind: crate::runtime::Core) {
+        if !self.idle() || kind == self.cli.core() || self.library.working() {
+            return;
+        }
+        let cli = self.cores.select(kind, self.cli.project.clone());
+        self.data = Snapshot::default();
+        self.signal = Signal::default();
+        self.library = crate::skill_ui::LibraryView::new(&cli);
+        self.projects = cli.projects();
+        self.branch = cli.branch();
+        self.cli = cli;
+        self.route = Route::from(&serde_json::Value::Null, 0);
+        self.route_mode = false;
+        self.receipt = 0;
+        self.pending = None;
+        self.project_input.clear();
+        self.blocked = None;
+        self.notice = None;
+        self.dialog = None;
+    }
+
     pub fn select(&mut self, name: String, ctx: &Context) {
         if !self.idle() {
+            return;
+        }
+        if self.library.working() {
             return;
         }
         if !valid_slug(&name) {
@@ -220,9 +287,9 @@ impl Workbench {
         self.notice = None;
         self.blocked = None;
         self.dialog = None;
-        self.signal
-            .graph
-            .demo(None, std::time::Instant::now(), self.reduced);
+        // Clear children between run identities. A synthetic preview can
+        // never share slots, status or timers with an actual invocation.
+        self.signal.graph = Default::default();
         self.busy = true;
         self.pause_confirmed = false;
         self.pending = Some(job.clone());
@@ -280,6 +347,7 @@ impl Workbench {
             return;
         }
         self.stopping = true;
+        self.signal.graph = Default::default();
         self.control.store(2, Ordering::Release);
         let (tx, ctx, cli) = (self.tx.clone(), ctx.clone(), self.cli.clone());
         thread::spawn(move || {
@@ -291,6 +359,31 @@ impl Workbench {
     fn receive(&mut self, ctx: &Context) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
+                Event::Agents(launch, update) => {
+                    if !self.cli.is_native()
+                        || !self.busy
+                        || self.stopping
+                        || !Arc::ptr_eq(&launch, &self.control)
+                    {
+                        continue;
+                    }
+                    match update {
+                        Ok(agents) => {
+                            if self.signal.graph.synthetic {
+                                self.signal.graph = Default::default();
+                            }
+                            self.signal.graph.reconcile(
+                                agents,
+                                std::time::Instant::now(),
+                                self.reduced,
+                            )
+                        }
+                        Err(message) => {
+                            self.signal.graph = Default::default();
+                            self.notice = Some(message.into());
+                        }
+                    }
+                }
                 Event::Recovered(s, msg) => {
                     self.signal
                         .blocked(self.reduced, self.stopping || s.stopped());
@@ -323,7 +416,7 @@ impl Workbench {
                                 self.notice =
                                     Some("Route saved locally. No provider was contacted.".into())
                             }
-                            if matches!(job, Some(Action::Rollback)) {
+                            if matches!(job, Some(Action::Rollback(_))) {
                                 self.notice =
                                     Some("Lesson disabled. Replay to check the baseline.".into())
                             }
@@ -342,6 +435,9 @@ impl Workbench {
                             self.blocked = Some(msg);
                             self.projects = self.cli.projects();
                         }
+                    }
+                    if self.page == Page::Skills {
+                        self.library.visit();
                     }
                     if !self.stopping && self.control.load(Ordering::Acquire) == 2 {
                         self.launch(Action::Load, ctx)
@@ -526,6 +622,50 @@ mod tests {
     use crate::style;
     use serde_json::json;
 
+    #[test]
+    fn future_engine_boundary_rejects_stale_and_partial_streams() {
+        let ctx = Context::default();
+        let mut app = Workbench::new(
+            Options {
+                core: Some(crate::runtime::Core::Rust),
+                reduced: true,
+                ..Default::default()
+            },
+            &ctx,
+        );
+        app.busy = true;
+        let id = "r-0123456789";
+        let line = |seq: u32, payload: serde_json::Value| {
+            format!(
+                "{}\n",
+                json!({
+                    "source":"kryzz.engine.v1","run_id":id,"seq":seq,"agent_id":"N01",
+                    "engine":"native_opencode","payload":payload
+                })
+            )
+        };
+        let start = line(1, json!({"event":"started","role":"critic"}));
+        let finish = line(2, json!({"event":"finished","outcome":"failed"}));
+        let synthetic = start.clone() + &finish;
+        let old = Arc::new(AtomicU8::new(0));
+        follow_engine(synthetic.as_bytes(), id, &old, &app.tx, &ctx).unwrap();
+        app.receive(&ctx);
+        let now = std::time::Instant::now();
+        assert!(app.signal.graph.frame(now, true).children.is_empty());
+        follow_engine(synthetic.as_bytes(), id, &app.control, &app.tx, &ctx).unwrap();
+        app.receive(&ctx);
+        let nodes = app.signal.graph.frame(now, true).children;
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].parent, Phase::Critique);
+        assert_eq!(
+            nodes[0].status.state,
+            crate::graph::State::Failed(crate::graph::Failure::Agent)
+        );
+        assert!(!app.data.loaded() && !app.data.active());
+        assert!(follow_engine(start.as_bytes(), id, &app.control, &app.tx, &ctx).is_err());
+        app.receive(&ctx);
+        assert!(app.signal.graph.frame(now, true).children.is_empty());
+    }
     #[test]
     fn actions_require_confirmation_and_never_become_shell_text() {
         let ctx = Context::default();
