@@ -52196,10 +52196,10 @@ index 0000000000000000000000000000000000000000..d17a9e8b7a661633a2e3176ba35a0d84
 +}
 diff --git a/packages/desktop/apps/desktop/src/shell/view/command_center.rs b/packages/desktop/apps/desktop/src/shell/view/command_center.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..1efb1641be04dc3dae13aa0f56667782d4daded3
+index 0000000000000000000000000000000000000000..65fcca3faae27728d8917ad95f90423fa86f1b5e
 --- /dev/null
 +++ b/packages/desktop/apps/desktop/src/shell/view/command_center.rs
-@@ -0,0 +1,840 @@
+@@ -0,0 +1,861 @@
 +//! Wide-screen presentation over the current server, tabs and composer.
 +use super::*;
 +use crate::settings::pages::Page;
@@ -52714,6 +52714,27 @@ index 0000000000000000000000000000000000000000..1efb1641be04dc3dae13aa0f56667782
 +    notice: String,
 +    sending: bool,
 +}
++#[cfg(target_arch = "wasm32")]
++impl Station {
++    const PANELS_KEY: &'static str = "kryzz.panels.v1";
++
++    pub(crate) fn load() -> Self {
++        let mut state = Self::default();
++        if let Some((widths, closed)) = crate::storage::json("opencode.global.dat", Self::PANELS_KEY)
++            .and_then(|value| serde_json::from_value::<([f32; 2], [bool; 2])>(value).ok())
++        {
++            state.widths = widths;
++            state.closed = closed;
++        }
++        state
++    }
++
++    fn save(&self) {
++        crate::storage::set_json("opencode.global.dat", Self::PANELS_KEY, &serde_json::json!([self.widths, self.closed]));
++    }
++}
++
++#[cfg(not(target_arch = "wasm32"))]
 +impl Station {
 +    fn path() -> Option<std::path::PathBuf> {
 +        crate::dirs::config().map(|d| d.join("kryzz-panels.json"))

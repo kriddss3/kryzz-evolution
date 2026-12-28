@@ -3,6 +3,6 @@
   "version": "1.1.0",
   "serial": "3",
   "patches": {
-    "combined.patch": "573f2f1294dc275e94e426a93968cd8dc03b9002eaf2ef5aa9921a962fe338ac"
+    "combined.patch": "641aaad3049c94fb0623ee207dc61e18314b8d16df5cafd830e3a238edf86f26"
   }
 }
