@@ -1,0 +1,45 @@
+{
+  "version": "0.3.0-desktop.1",
+  "platform": "windows-x64",
+  "status": "unsigned cross-compiled preview; native Windows install not yet verified",
+  "size": 15689290,
+  "sha256": "9ad51ac44990d8bea710fe60269284b0197b9659c4669f4f6d8debc9bd9da176",
+  "parts": [
+    {
+      "name": "part-01.bin",
+      "size": 3000000,
+      "sha1": "52e3237cbff22d276462ecf6cad43da530d29b19",
+      "sha256": "c740ad3c5398af69eac27669d4112c6b2429360790702c610bf7d480696a0c28"
+    },
+    {
+      "name": "part-02.bin",
+      "size": 3000000,
+      "sha1": "554b05d59e8e60ea2d313a251a10ee079834cf7e",
+      "sha256": "78925ba95503aa800afca4825b1ea8910329efdab1b3760fbe1e9b26c34edc25"
+    },
+    {
+      "name": "part-03.bin",
+      "size": 3000000,
+      "sha1": "3fa93ac2cc280b089d6abad72d0e772aeb60bcaf",
+      "sha256": "a6c614feec4bf7070d8807aa9572bc35dcd1d6c81aeabada7598cd239d88747a"
+    },
+    {
+      "name": "part-04.bin",
+      "size": 3000000,
+      "sha1": "a81164151797728277d7d4d271ea56d264d58f2b",
+      "sha256": "a6b5f374a19ef8e08c0eb070773bf50da97a4002fb2da9c0e8d19fcccca40f53"
+    },
+    {
+      "name": "part-05.bin",
+      "size": 3000000,
+      "sha1": "ee8d185107166d3b286c311cd2bc964bc44f9bc6",
+      "sha256": "032a0ce20bbcd07a4bf38acc6beff6d4b6b7adf6ab60b2ac3aa25f7a50a282aa"
+    },
+    {
+      "name": "part-06.bin",
+      "size": 689290,
+      "sha1": "aa842e2dab61ceb8ff6b316e961f46871021ac82",
+      "sha256": "c214baf952d50ee3e04610e9c34604924a1062494fe070739b292ebd88b03249"
+    }
+  ]
+}
