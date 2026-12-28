@@ -3,9 +3,10 @@
 use crate::{
     bridge::Phase,
     graph::{Failure, State},
-    job::{Action, Progress, ResultPage, Review, Session, Worker, STOPPED},
+    job::{Action, Dispatch, Progress, ResultPage, Review, Session, Worker, STOPPED},
     owner::{self, Res},
     paint::*,
+    routing::{ModelInput, Route},
     skill_ui::LibraryView,
     work_plan::{display, Draft},
     Options,
@@ -73,6 +74,8 @@ pub struct Studio {
     steps: Vec<String>,
     native: Vec<String>,
     consumed: bool,
+    dispatched: bool,
+    terminal: String,
     top: bool,
     reduced: bool,
     location: Option<PathBuf>,
@@ -203,6 +206,64 @@ fn code(ui: &mut Ui, id: &str, text: &str, height: f32, diff: bool) {
                 });
         });
 }
+/// Render the exact frozen strings. Never read a new copy for the confirmation dialog.
+fn disclosed(ui: &mut Ui, s: &Session) {
+    let editable = s.scope.owner["editable"].as_array();
+    let bytes = s.scope.files.values().map(String::len).sum::<usize>();
+    key(
+        ui,
+        &format!(
+            "{} SELECTED FILES   /   {bytes} SOURCE BYTES",
+            s.scope.files.len()
+        ),
+    );
+    for (name, contents) in &s.scope.files {
+        let access = if editable.is_some_and(|e| e.iter().any(|key| key == name)) {
+            "EDIT"
+        } else {
+            "READ"
+        };
+        CollapsingHeader::new(format!("{access}    {name}    ·    {} B", contents.len()))
+            .id_salt((&s.ticket, name))
+            .show(ui, |ui| code(ui, name, contents, 200., false));
+    }
+}
+fn key_help(ui: &mut Ui, route: Route) {
+    if let Some(name) = route.key_name() {
+        let state = if route.key_present() {
+            "SET   /   UNVERIFIED"
+        } else {
+            "MISSING IN THIS SESSION"
+        };
+        artifact(ui, &format!("KEY VARIABLE   /   {state}"), name);
+        hint(ui,"Use a secret manager to launch the verified kryzz-desktop executable with this variable. The CLI launcher clears keys. You can also review a terminal command here. Never paste a key into Kryzz.");
+    }
+}
+fn wire_preview(ui: &mut Ui, s: &Session) {
+    CollapsingHeader::new("Inspect public request and exact HTTPS body")
+        .id_salt(("https", &s.ticket))
+        .show(ui, |ui| {
+            artifact(
+                ui,
+                "PUBLIC REQUEST SHA-256",
+                &crate::diff::digest(&s.packet),
+            );
+            code(ui, "packet", &s.packet, 190., false);
+            artifact(ui, "BODY SHA-256", &crate::diff::digest(&s.transport));
+            ui.add(
+                Label::new(RichText::new(&s.transport).font(mono(12.5)))
+                    .wrap()
+                    .selectable(true),
+            );
+        });
+    artifact(
+        ui,
+        "APPROVAL SHA-256",
+        s.authorization["approval_sha256"]
+            .as_str()
+            .unwrap_or_default(),
+    );
+}
 fn summary(r: &Review) -> String {
     let checks = r.report["checks"].as_object().expect("validated check map");
     format!(
@@ -247,6 +308,8 @@ impl Studio {
             steps: Vec::new(),
             native: Vec::new(),
             consumed: false,
+            dispatched: false,
+            terminal: String::new(),
             top: true,
             reduced: o.reduced,
             location: None,
@@ -286,12 +349,22 @@ impl Studio {
         self.native.clear();
         self.location = None;
         self.consumed = false;
+        self.dispatched = false;
+        self.terminal.clear();
         self.notice.clear();
         self.status = "Edit task".into();
         self.visit(Page::Task)
     }
     fn engine_status(&self) -> &'static str {
-        "Live coding unavailable"
+        if self.draft.startup.is_err() {
+            "CLI unavailable"
+        } else if !self.draft.direct_available() {
+            "Manual handoff only"
+        } else if self.draft.route.direct() {
+            "Direct API selected"
+        } else {
+            "Direct API available"
+        }
     }
     fn stage(&mut self, i: usize, s: State) {
         self.diagram.stages[i].set(s, Instant::now(), !self.reduced);
@@ -360,6 +433,10 @@ impl Studio {
                     self.status = line.clone();
                     self.steps.push(line);
                 }
+                Progress::Sending => {
+                    self.dispatched = true;
+                    self.consumed = true;
+                }
                 Progress::Grading => {
                     self.consumed = true;
                 }
@@ -368,7 +445,17 @@ impl Studio {
         }
         if let Some(mut outcome) = result {
             if stopped {
-                outcome = Err(STOPPED.into());
+                outcome = Err(if self.dispatched
+                    && self
+                        .session
+                        .as_ref()
+                        .is_some_and(|s| s.candidate.is_empty())
+                {
+                    crate::job::INTERRUPTED
+                } else {
+                    STOPPED
+                }
+                .into());
             }
             self.pending = None;
             let stage = self.diagram.active.take().unwrap_or(Phase::Build) as usize;
@@ -410,7 +497,18 @@ impl Studio {
             }
             ResultPage::Validated(s) => {
                 self.session = Some(s);
-                self.status = "Reply validated".into();
+                self.dispatched = false;
+                self.consumed = false;
+                self.status = if self
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| s.scope.engine.direct())
+                {
+                    "Unverified proposal"
+                } else {
+                    "Reply validated"
+                }
+                .into();
                 self.stage(0, State::Complete);
                 self.visit(Page::Work);
             }
@@ -557,10 +655,10 @@ impl Studio {
         if tap(ui, pos, "project-header", "View project files", !blocked).clicked() {
             self.visit(Page::Project);
         }
-        let model = if self.draft.alibaba {
-            "Alibaba handoff"
+        let model = if self.draft.opencode {
+            "OpenCode handoff"
         } else {
-            "Manual handoff"
+            self.draft.route.title()
         };
         let right_edge = r.right() - 148.;
         let route = rect(pos.right() + 5., y + 9., 188., 34.);
@@ -578,7 +676,11 @@ impl Studio {
             self.visit(Page::Builder)
         }
         if right_edge - route.right() > 158. {
-            let budget = "0 model calls";
+            let budget = if self.draft.route.direct() {
+                "1 call limit"
+            } else {
+                "0 model calls"
+            };
             right(
                 ui,
                 rect(route.right(), y + 9., right_edge - route.right() - 16., 34.),
@@ -629,21 +731,17 @@ impl Studio {
         y += 42.;
         rule(ui, r.left(), r.right(), y);
         let height = ((r.height() - 177.) / 3.).clamp(80., 105.);
-        let model = if self.draft.alibaba {
-            format!("Alibaba / {}", self.draft.model)
+        let model = if self.draft.opencode {
+            format!("OpenCode / {}", self.draft.model)
         } else {
-            format!("Manual / {}", self.draft.model)
+            self.draft.route.label(&self.draft.model)
         };
-        let bill = if self.draft.alibaba {
-            "Interactive   /   Token Plan"
-        } else {
-            "Operator   /   No API charge"
-        };
+        let bill = self.draft.route.billing();
         let verifier = self
             .review
             .as_ref()
             .map(summary)
-            .unwrap_or_else(|| "Node 24   /   Local Docker".into());
+            .unwrap_or_else(|| "Docker   /   Awaiting checks".into());
         let outcome = if self.restored.is_some() {
             "Originals restored"
         } else if self.exported.is_some() {
@@ -970,7 +1068,10 @@ impl Studio {
             title(ui, "How a session works");
             for (n, message) in [
                 ("01", "Describe your change and define private checks."),
-                ("02", "Approve a snapshot and copy your handoff request."),
+                (
+                    "02",
+                    "Choose your builder and review the files it will see.",
+                ),
                 (
                     "03",
                     "Verify the answer in Docker. Review the diff and export a copy.",
@@ -982,8 +1083,10 @@ impl Studio {
                 });
             }
             ui.separator();
-            hint(ui,"Manual handoff works without an API key. Verification requires a local Linux Docker engine and a trusted Node 24 image.");
-            hint(ui,"To reopen a completed manual review, choose the original source folder and the saved session’s owner.json.");
+            if d.direct_available() {
+                hint(ui,"Manual and direct API proposals available. Provider connection untested. OpenCode automation and paid search are unavailable.");
+            }
+            hint(ui,"Verification requires Docker in Linux mode and a trusted Node 24 image. To reopen a verdict, select the original folder and saved session’s owner.json.");
             if let Ok(info) = &d.startup {
                 if info.legacy {
                     hint(ui,"Earlier projects remain in .kryzz-evolution. This version uses separate storage and does not migrate SQLite.");
@@ -1174,15 +1277,18 @@ impl Studio {
             {
                 next = Some(Page::Verify);
             }
-            let route = if d.alibaba {
-                "Alibaba"
-            } else {
-                "Manual handoff"
-            };
+            let route = d.route.title();
             if ui.button(format!("Builder   /   {route}")).clicked() {
                 next = Some(Page::Builder);
             }
         });
+        if d.route.direct() {
+            artifact(
+                ui,
+                "DIRECT API   /   1 REQUEST LIMIT",
+                &d.route.label(&d.model),
+            );
+        }
         if !locked {
             hint(ui,"Only the listed files, prompt and public constraints enter the builder request. Owner checks stay local.");
             hint(ui,"Review opens the selection in this native project and saves the local draft. The snapshot requires your separate confirmation.");
@@ -1303,40 +1409,88 @@ impl Studio {
         Ok(())
     }
     fn builder(&mut self, ui: &mut Ui, locked: bool) -> Res<()> {
-        key(ui, "BUILD ROUTE   /   HUMAN HANDOFF");
+        key(ui, "BUILD ROUTE   /   01");
         title(ui, "Providers");
         let d = &mut self.draft;
         let mut diagnostic = None;
+        let available = d.direct_available();
+        let mut chosen = d.route;
         ui.add_enabled_ui(!locked, |ui| {
+            if available {
+                key(ui, "DIRECT API   /   ONE REQUEST");
+                ui.horizontal_wrapped(|ui| {
+                    for route in Route::ALL.into_iter().filter(|r| r.direct()) {
+                        ui.selectable_value(&mut chosen, route, route.title());
+                    }
+                });
+            }
+            key(ui, "INTERACTIVE   /   COPY AND IMPORT");
             ui.horizontal_wrapped(|ui| {
-                if ui
-                    .selectable_value(&mut d.alibaba, false, "Manual handoff")
-                    .changed()
-                {
-                    d.model = "operator".into();
-                }
-                if ui
-                    .selectable_value(&mut d.alibaba, true, "Alibaba Token Plan")
-                    .changed()
-                {
-                    d.model.clear();
+                for route in Route::ALL.into_iter().filter(|r| !r.direct()) {
+                    ui.selectable_value(&mut chosen, route, route.title());
                 }
             });
-            line(
-                ui,
-                &mut d.model,
-                "External model or operator ID",
-                "Enter an exact label",
-            );
-        });
-        panel(ui, |ui| {
-            key(ui, "LIVE CODING UNAVAILABLE");
-            if d.alibaba {
-                hint(ui,"Interactive handoff only. Use a client permitted by your Alibaba Token Plan. The external provider’s terms apply.");
-            } else {
-                hint(ui,"A human transfers the request and imports the reply. Kryzz makes zero model calls. A separate client may charge you.");
+            d.choose_route(chosen)?;
+            if chosen == Route::Manual {
+                ui.checkbox(&mut d.opencode, "OpenCode handoff   /   user operated");
             }
-            hint(ui,"The model name is saved in the operator preset. This CLI cannot start a paid build or Parallel search.");
+            ui.add_space(3.);
+            let label = ui.label(
+                RichText::new(if chosen.direct() {
+                    "Exact provider model ID"
+                } else {
+                    "External model or operator ID"
+                })
+                .size(14.5),
+            );
+            let mut model = ModelInput {
+                text: &mut d.model,
+                refused: false,
+            };
+            ui.add(
+                TextEdit::singleline(&mut model)
+                    .id_salt(("selected-model", chosen))
+                    .hint_text(if chosen == Route::OpenRouter {
+                        "vendor/model"
+                    } else {
+                        "Model ID only"
+                    })
+                    .font(mono(14.))
+                    .desired_width(f32::INFINITY)
+                    .margin(vec2(9., 7.)),
+            )
+            .labelled_by(label.id);
+            if model.refused {
+                self.notice =
+                    "Enter a public model ID only. The rejected text was discarded.".into();
+            }
+            if !d.model.is_empty() {
+                if let Err(e) = chosen.validate(&d.model) {
+                    hint(ui, &e);
+                }
+            }
+            Ok::<(), String>(())
+        })
+        .inner?;
+        panel(ui, |ui| {
+            key(ui, d.route.billing());
+            if d.route.direct() {
+                if let Ok(dest) = d.route.destination() {
+                    artifact(ui, "HTTPS ENDPOINT", dest);
+                }
+                hint(ui,"Provider connection untested. One request, 60 seconds, 50,000 total tokens, 4,096 output. API billing is separate from subscriptions.");
+                hint(ui,"Review the snapshot and confirm one paid request. Your provider sets the price. No automatic retries or fallback.");
+                key_help(ui, d.route);
+            } else if d.opencode {
+                hint(ui,"OpenCode is a manual transfer. Start your own trusted client with tools disabled. Its account terms and usage limits apply.");
+            } else if d.route == Route::Alibaba {
+                hint(ui,"Transfer the request through a client permitted by your Alibaba Token Plan. Its terms apply.");
+            } else {
+                hint(ui,"Copy the request to an operator and import their reply. An external client may charge you.");
+            }
+            if !available {
+                hint(ui,"Direct coding is unavailable with this CLI. No automatic provider was selected.");
+            }
         });
         key(ui, "INDEPENDENT VERIFIER   /   NO MODEL");
         ui.add_enabled_ui(!locked, |ui| {
@@ -1347,7 +1501,14 @@ impl Studio {
                 "Image tag or ID",
             )
         });
-        hint(ui,"No image pull. Use a trusted Linux image with prlimit. The check budget is 120 seconds and 192 KiB of replacements.");
+        hint(
+            ui,
+            if self.review.is_some() {
+                "The independent Docker verifier completed this run."
+            } else {
+                "Docker readiness is checked when you run verification. Use a trusted local Linux image with prlimit. No image pull."
+            },
+        );
         if action(
             ui,
             if locked {
@@ -1402,10 +1563,10 @@ impl Studio {
         };
         title(
             ui,
-            if self.draft.alibaba {
-                "Alibaba handoff"
+            if self.draft.opencode {
+                "OpenCode handoff"
             } else {
-                "Manual handoff"
+                self.draft.route.title()
             },
         );
         ui.horizontal_wrapped(|ui| {
@@ -1442,7 +1603,73 @@ impl Studio {
                 self.reset();
             }
             return Ok(());
+        } else if s.candidate.is_empty() && self.draft.route.direct() {
+            let can_launch = self.draft.route.key_present();
+            panel(ui, |ui| {
+                key(ui, "ONE API REQUEST   /   AWAITING APPROVAL");
+                artifact(ui, "PROVIDER AND MODEL", &s.scope.engine.label());
+                artifact(
+                    ui,
+                    "HTTPS ENDPOINT",
+                    s.authorization["endpoint"].as_str().unwrap_or_default(),
+                );
+                hint(
+                    ui,
+                    "60 seconds   /   50,000 total tokens   /   4,096 output tokens",
+                );
+                if !can_launch {
+                    hint(ui,"No key in this process. Review the command, run it in your authorized terminal, then load the returned proposal here.");
+                }
+            });
+            ui.horizontal_wrapped(|ui| -> Res<()> {
+                if action(
+                    ui,
+                    if can_launch {
+                        "Review API charge"
+                    } else {
+                        "Review terminal command"
+                    },
+                ) {
+                    self.sheet = Some(Action::Send(Box::new(Dispatch::review(s)?)));
+                }
+                if !can_launch && ui.button("Load terminal proposal").clicked() {
+                    self.sheet = Some(Action::ImportProposal(s.clone()));
+                }
+                Ok(())
+            })
+            .inner?;
+            if !self.terminal.is_empty() {
+                if self.terminal.starts_with('[') {
+                    hint(ui, "This path needs individual arguments. The JSON below is data. Do not paste it into a shell. Review each argument or launch the verified app through your secret manager.");
+                    artifact(ui, "ARGUMENT LIST   /   JSON", &self.terminal);
+                } else {
+                    artifact(
+                        ui,
+                        if cfg!(windows) {
+                            "POWERSHELL   /   REVIEW BEFORE EXECUTION"
+                        } else {
+                            "TERMINAL   /   REVIEW BEFORE EXECUTION"
+                        },
+                        &self.terminal,
+                    );
+                    if ui.button("Copy reviewed command").clicked() {
+                        ui.ctx().copy_text(self.terminal.clone());
+                        self.status = "Command copied".into();
+                    }
+                }
+            }
+            artifact(ui, "TASK", &s.scope.prompt);
+            disclosed(ui, s);
+            wire_preview(ui, s);
+            key_help(ui, self.draft.route);
+            return Ok(());
         } else if s.candidate.is_empty() {
+            if s.scope.engine.opencode {
+                panel(ui, |ui| {
+                    key(ui, "OPENCODE   /   MANUAL TRANSFER");
+                    hint(ui,"Start OpenCode in an empty trusted folder. Select your account yourself and disable tools. Share only the request below and paste the JSON reply here. Account limits and charges may apply.");
+                });
+            }
             hint(ui,"Share only the request with your chosen operator. It includes your selected source text. The private checks and project folder stay here.");
             ui.horizontal_wrapped(|ui| {
                 if action(ui, "Copy request") {
@@ -1484,14 +1711,28 @@ impl Studio {
                 return Ok(());
             }
         } else {
-            panel(ui, |ui| {
-                key(ui, "REPLY VALIDATED   /   UNGRADED");
-                artifact(ui, "CANDIDATE SHA-256", &s.candidate);
+            if s.scope.engine.direct() {
+                key(ui, "PROPOSED DIFF   /   UNVERIFIED");
                 hint(
                     ui,
-                    "The ticket and file scope are valid. No answer code has run.",
+                    &format!(
+                        "{}   /   1 call   /   {} tokens   /   cost unknown",
+                        s.scope.engine.label(),
+                        s.proposal["tokens"]
+                    ),
                 );
-            });
+                code(ui, "proposed", &s.proposed_diff, 205., true);
+                hint(ui,"The CLI accepted this proposal. Only an independent passing verdict can unlock export.");
+            } else {
+                panel(ui, |ui| {
+                    key(ui, "REPLY VALIDATED   /   UNGRADED");
+                    artifact(ui, "CANDIDATE SHA-256", &s.candidate);
+                    hint(
+                        ui,
+                        "The ticket and file scope are valid. No answer code has run.",
+                    );
+                });
+            }
             line(
                 ui,
                 &mut self.draft.grader,
@@ -1687,10 +1928,17 @@ impl Studio {
         ui.separator();
         key(ui, "RUST PROJECT RUNTIME");
         match &self.draft.startup {
-            Ok(_) => hint(ui, "Manual projects available. Live coding unavailable."),
+            Ok(v) if v.direct => hint(ui,"Manual and direct API proposals available. Provider connection untested. OpenCode automation and paid search are unavailable."),
+            Ok(_) => hint(ui, "Manual projects available. Direct API and OpenCode live runs unavailable."),
             Err(e) => hint(ui, e),
         }
-        hint(ui,"The project workflow requires kryzz 0.4.0-rust.3. An older preview can still run its separate offline demo.");
+        hint(
+            ui,
+            &format!(
+                "Project workflow requires Kryzz {}. The offline demo is separate.",
+                crate::job::RUST_RELEASE
+            ),
+        );
         match &self.draft.cli {
             Ok(b) => {
                 artifact(ui, "CLI", &display(&b.path));
@@ -1736,42 +1984,57 @@ impl Studio {
             }
             return;
         }
-        let Some(a) = &self.sheet else { return };
+        let Some(a) = &mut self.sheet else { return };
         let mut yes = false;
         let mut no = false;
         let result=Modal::new(Id::new("review-approval")).show(ctx,|ui|{
             ui.set_width((ctx.screen_rect().width()-64.).min(576.));
             let label=match a{
+                Action::Send(_) if self.draft.route.key_present()=>"Approve and send once",
+                Action::Send(_)=>"Show approved command",
+                Action::ImportProposal(_)=>"Load proposal",
                 Action::Freeze(_)=>"Create snapshot",Action::Check(..)=>"Run verifier",
                 Action::Withdraw(..)=>"Withdraw ticket",Action::Export(..)=>"Approve and export",
                 Action::Restore(..)=>"Confirm rollback",_=>return
             };
             title(ui,label);
-            ScrollArea::vertical().max_height((ctx.screen_rect().height()-164.).max(180.)).show(ui,|ui|{
+            ScrollArea::vertical().max_height((ctx.screen_rect().height()-215.).max(140.)).show(ui,|ui|{
                 match a{
+                    Action::Send(dispatch)=>{
+                        let s=&dispatch.session;
+                        key(ui,"DIRECT API   /   BILLABLE");
+                        artifact(ui,"PROVIDER AND MODEL",&s.scope.engine.label());
+                        if let Ok(dest)=s.scope.engine.destination(){artifact(ui,"HTTPS ENDPOINT",dest);}
+                        hint(ui,"One request, 60 seconds, 50,000 total tokens and 4,096 output tokens. No retries, revision or fallback. Stopping cannot recall files or undo a charge. Set a spending limit with your provider.");
+                        if s.scope.engine.provider=="openrouter" {hint(ui,"OpenRouter may select an upstream provider for this model.");}
+                        artifact(ui,"CREDENTIAL VARIABLE",s.authorization["credential_env"].as_str().unwrap_or_default());
+                        artifact(ui,"PROMPT",&s.scope.prompt);
+                        disclosed(ui,s);
+                        wire_preview(ui,s);
+                    }
+                    Action::ImportProposal(s)=>{
+                        hint(ui,"Load only the proposal from the reviewed job. No request will be sent.");
+                        artifact(ui,"PROPOSAL DIRECTORY",&display(&s.dir.join("proposal")));
+                    }
                     Action::Freeze(s)=>{
                         let scope=&s.scope;
-                        hint(ui,"Save the chosen builder preset and both rules reviewers, freeze these files and issue one manual ticket. No model call or source edit.");
+                        hint(ui,"Freeze the listed files and save one request locally. The builder gets no files until you share or approve them.");
                         artifact(ui,"CLI SCOPE SHA-256",s.opened["scope_sha256"].as_str().unwrap_or_default());
                         artifact(ui,"PROMPT",&scope.prompt);
-                        hint(ui,"Zero model calls   /   120 s grading   /   192 KiB replacements");
+                        hint(ui,"No API call now   /   120 s grading   /   192 KiB replacements");
                         artifact(ui,"PROJECT",&display(&scope.root));
                         artifact(ui,"GOAL",scope.owner["goal"].as_str().unwrap_or_default());
-                        key(ui,"PATHS IN SCOPE");
-                        for f in scope.files.keys(){
-                            let access=if self.draft.editable.contains(f){"EDIT"}else{"READ"};
-                            ui.monospace(format!("{access}   {f}"));
-                        }
+                        disclosed(ui,s);
                         artifact(ui,"BUILDER",&scope.engine.label());
                         artifact(ui,"SOURCE SHA-256",&scope.source_hash());
                         artifact(ui,&format!("OWNER SHA-256   /   {} PRIVATE CHECKS",scope.owner["checks"].as_array().unwrap().len()),&scope.owner_hash());
                     }
                     Action::Check(s,grader)=>{
-                        hint(ui,"This runs candidate code inside the trusted local Linux Docker verifier and consumes the handoff ticket. No model call or export.");
+                        hint(ui,"This runs candidate code inside the trusted local Linux Docker verifier and consumes the ticket. No model call or export.");
                         artifact(ui,"LOCAL IMAGE",grader);artifact(ui,"CANDIDATE SHA-256",&s.candidate);
                     }
                     Action::Withdraw(s)=>{
-                        artifact(ui,"TICKET",&s.ticket);hint(ui,"Invalidate this manual request. Kryzz cannot recall copies you already shared.");
+                        artifact(ui,"TICKET",&s.ticket);hint(ui,"Invalidate this request. Copies already shared and provider charges cannot be recalled.");
                     }
                     Action::Export(r,p,pin)=>{
                         hint(ui,"Approve only after inspecting the whole diff. Export the verified files into a new folder. Source stays untouched.");
@@ -1785,10 +2048,33 @@ impl Studio {
                 }
             });
             ui.separator();
-            ui.horizontal_wrapped(|ui|{yes=action(ui,label);no=ui.button("Cancel").clicked();});
+            let allowed=if let Action::Send(dispatch)=a {
+                let label="I approve sharing these files and paying for one request.";
+                ui.checkbox(&mut dispatch.understood,label);
+                dispatch.understood
+            }else{true};
+            ui.horizontal_wrapped(|ui|{
+                if allowed {yes=action(ui,label);}
+                no=ui.button("Cancel").clicked();
+            });
         });
         if yes {
-            let a = self.sheet.take().unwrap();
+            let mut a = self.sheet.take().unwrap();
+            if let Action::Send(dispatch) = &mut a {
+                if let Err(e) = dispatch.confirm() {
+                    self.notice = e;
+                    return;
+                }
+                if !self.draft.route.key_present() {
+                    self.terminal = dispatch.session.terminal_preview().unwrap_or_else(|e| {
+                        self.notice = e;
+                        String::new()
+                    });
+                    self.status = "Command reviewed   /   Nothing sent".into();
+                    self.top = true;
+                    return;
+                }
+            }
             self.start(ctx, a);
         } else if no || result.should_close() {
             self.sheet = None;

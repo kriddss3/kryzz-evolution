@@ -11,6 +11,19 @@ pub const RELEASE: &str = "KRYZZ-RUST-RELEASE.json";
 pub const APP: &str = "KryzzEvolutionRust";
 pub const OWNER: &str = ".kryzz-rust-managed";
 pub const SETUP: &str = "kryzz-rust-setup.exe";
+#[cfg(feature = "project-pair")]
+pub const FILES: [&str; 5] = [
+    "bin/kryzz.exe",
+    "bin/kryzz-desktop.exe",
+    "bin/kryzz-desktop.pair.json",
+    "notices/LICENSE",
+    "notices/THIRD-PARTY-NOTICES.txt",
+];
+#[cfg(feature = "project-pair")]
+const SCHEMA: &str = "kryzz.rust.windows/v2";
+#[cfg(not(feature = "project-pair"))]
+const SCHEMA: &str = "kryzz.rust.windows/v1";
+#[cfg(not(feature = "project-pair"))]
 pub const FILES: [&str; 6] = [
     "bin/kryzz.exe",
     "bin/kryzz-native-engine.exe",
@@ -197,6 +210,15 @@ pub fn inventory(root: &Path, version: &str, layout: Layout) -> Result<Vec<u8>> 
             if !binaries.insert(hash.clone()) {
                 return Err("Executables must be distinct builds".into());
             }
+        } else if name.ends_with(".pair.json") {
+            // Require the same final bytes and version that the sibling launcher will check.
+            let binding = serde_json::json!({"schema":"kryzz.desktop-pair/v1","cli_version":version,
+                "desktop_version":version,"cli_sha256":hashes["bin/kryzz.exe"],
+                "desktop_sha256":hashes["bin/kryzz-desktop.exe"]});
+            let expected = format!("{}\n", serde_json::to_string_pretty(&binding)?);
+            if data != expected.as_bytes() {
+                return Err("Missing or inconsistent desktop pair binding".into());
+            }
         } else if name.ends_with("LICENSE") {
             if hash != LICENSE_SHA {
                 return Err("Expected the reviewed Apache 2.0 LICENSE bytes".into());
@@ -206,7 +228,7 @@ pub fn inventory(root: &Path, version: &str, layout: Layout) -> Result<Vec<u8>> 
         }
         hashes.insert(name, hash);
     }
-    let doc = serde_json::json!({"schema":"kryzz.rust.windows/v1","target":"x86_64-pc-windows","version":version,"sha256":hashes});
+    let doc = serde_json::json!({"schema":SCHEMA,"target":"x86_64-pc-windows","version":version,"sha256":hashes});
     let mut result = serde_json::to_vec_pretty(&doc)?;
     result.push(b'\n');
     Ok(result)

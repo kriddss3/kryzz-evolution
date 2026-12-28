@@ -1,8 +1,26 @@
 # Kryzz native Windows x64 release tools
 
-**Release blocked.** This directory contains a Rust packager and per-user installer. There is no approved native bundle or public download. The staged CLI `0.3.0-rust.1` cannot launch the desktop or dispatch `library`. A compatible native engine is also missing. The release list is intentionally empty. Inventory and tests work now. Packaging, installation, rollback and uninstall require an approved pairing.
+**No release is approved.** Neither the registry nor any application files change during inventory. All install, package, rollback and uninstall actions require a matching independently reviewed version and manifest digest compiled from `reviewed-releases.txt`.
 
-The native edition has a separate application directory. It leaves the existing `desktop/windows` installer, Python runtime and projects untouched. The Rust executable handles inventory, ZIP creation, verification, deployment and registry integration. The optional one-line local CMD bootstrap uses the Windows-provided PowerShell to verify and extract the ZIP. No step downloads a program or invokes a provider.
+## Windows project edition
+
+The current desktop uses `--features project-pair` and the `kryzz.rust.windows/v2` format. The two applications each link their Rust skills library. The Linux-only OpenCode helper cannot run on Windows. A project release therefore contains exactly these five files in the installer input directory.
+
+```text
+bin/kryzz.exe
+bin/kryzz-desktop.exe
+bin/kryzz-desktop.pair.json
+notices/LICENSE
+notices/THIRD-PARTY-NOTICES.txt
+```
+
+1. Follow the [staging instructions](../project-package/README.md) for the matched Windows pair. Pass `--installer-input` and a **new** target to the same maintainer staging command. Compare the full notice set against the installer, CLI and GUI dependency trees. The helper combines upstream license files, the original Apache license and both notices. No Python is needed on an installed computer.
+2. In `desktop/rust-package`, run `cargo test --locked --offline --features project-pair` and `cargo build --release --locked --offline --features project-pair` on Windows x64. Set `SETUP` to the absolute path of that reviewed setup build. Set `PAYLOAD` to the absolute input directory and `RELEASE_VERSION` to the matched CLI and desktop version. Run `"%SETUP%" inventory "%PAYLOAD%" "%RELEASE_VERSION%"`. The generated v2 release manifest records the version, target and five digests. Inventory checks that the sibling pair file contains canonical UTF-8 JSON with sorted keys, two-space indentation, one final LF and both final binary hashes. Sign applications **before** pairing. Any byte change requires new review.
+3. Independently confirm every digest and test this portable pair in a clean Windows x64 account. Include real GUI startup, provider selection and missing key behavior, a separate test-only build for a scripted HTTPS request confined to loopback, independent Docker verification, cancellation, export and preservation of existing legacy data. Never redirect the production transport. Inspect the actual capabilities and storage responses. Stop on mismatches. Never authorize a release from inventory alone.
+4. After explicit review only, add the accepted version and manifest digest separated by one space to `reviewed-releases.txt`. Rebuild setup with the same feature, review the setup binary, then set `MANIFEST_SHA256` to the reviewed digest and `NEW_OUTPUT` to an absent directory. On Windows run `"%SETUP%" package "%PAYLOAD%" "%MANIFEST_SHA256%" "%NEW_OUTPUT%"`. The native gates run only local version, capability, desktop, storage and built-in library queries with an empty temporary home and cleared credentials. No program is downloaded, no model is contacted and no GUI is started during packaging.
+5. Before release, separately verify the generated ZIP and the one-line CMD command, actual install, upgrade, rollback, PATH behavior and uninstall on Windows. Test with an existing v0.3 deployment. Verify that both application data directories and the earlier installation remain byte-for-byte intact. Cross-compilation does not establish those results.
+
+The native edition uses its own user directory. It leaves the existing `desktop/windows` installer, Python runtime and projects in place. The optional one-line CMD bootstrap uses the Windows-provided PowerShell to verify the local archive and extract it before running setup.
 
 ## User workflow after release
 
@@ -30,7 +48,9 @@ Exit the CLI and use `kryzz desktop` to launch the GUI. A new native user PATH e
 
 Keep each verified ZIP. Back up private state independently and use matching builds for older evidence. Installer rollback restores program files only. These commands do not migrate, restore or delete projects. The generated `rollback-local.txt` and `uninstall-local.txt` support the same local ZIP workflow.
 
-## Build and review
+## Earlier four-executable design
+
+The following historical design uses the default feature set and v1 manifests. It is retained for separate tool development only. Use the project edition above for the current desktop. Do not mix manifests or setup builds.
 
 Use a clean checkout, Rust 1.91 or newer, a populated locked dependency cache and a trusted Windows x64 toolchain. From `desktop/rust-package` run
 

@@ -181,7 +181,12 @@ fn regular(path: &Path, file: &File, before: &Metadata) -> Res<()> {
     Ok(())
 }
 
-fn bounded(path: &Path, limit: usize) -> Res<String> {
+/// Protocol documents may contain credential *names* and usage fields. Keep
+/// these bytes internal until the caller has validated their exact structure.
+pub(crate) fn metadata(path: &Path, limit: usize) -> Res<Value> {
+    parse(&bounded(path, limit)?)
+}
+pub(crate) fn bounded(path: &Path, limit: usize) -> Res<String> {
     let limit = limit.min(TEXT_BYTES);
     let before = local(path)?;
     if !before.is_file() || before.len() > limit as u64 {

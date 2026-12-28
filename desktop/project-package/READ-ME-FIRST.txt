@@ -1,31 +1,36 @@
-Kryzz Evolution 0.4.0-rust.3
+Kryzz Evolution 0.4.0-rust.4
 PRIVATE INTEGRATION CHECK ONLY
 
 Keep the working v0.3 installation and PATH intact. No update or installer
-is included. Windows files are unsigned cross-builds. Their execution on
-Windows, Docker Desktop grading and update behavior are unverified.
+is included. Windows files are unsigned cross-builds. Native Windows
+operation, Docker Desktop grading and upgrades require separate tests.
 
-The matched Rust CLI and desktop support a manual browser-app handoff.
-Live coding, provider requests, automatic fallbacks and paid search are
-unavailable. No OpenCode image, Docker engine or provider credentials are
-bundled. Verification requires an already trusted Linux Docker image with
-Node 24 at /usr/local/bin/node and /usr/bin/prlimit. On Windows the core
-looks for Docker Desktop in its standard Program Files location.
+The matched Rust CLI and desktop accept a manual browser-app handoff or
+one explicitly approved direct API request to OpenRouter, DeepSeek or
+OpenAI. External provider access is untested. Use an account without keys
+for these checks. Choose a model and inspect the prepared request, then
+cancel. Never send a paid request as a smoke test. There is no automatic
+fallback, live OpenCode automation or paid search. The CLI launcher clears
+provider keys. No credential, Docker image or service is included.
+
+Independent verification requires an already trusted Linux Docker image
+with Node 24 at /usr/local/bin/node and /usr/bin/prlimit. On Windows the
+core looks for Docker Desktop in its standard Program Files location.
+An unverified proposal cannot be approved for export.
 
 Test in a new private directory outside any installation, using fresh
 native state and a disposable project. Keep the independent inventory hash
-and the reviewed source alongside the test record. Follow the source
+and reviewed source alongside the test record. Follow the source
 desktop/project-package/README.md and desktop/PROJECTS.md. On Windows,
 use the reviewed smoke.ps1 from the source tree for read-only checks before
-an explicit test launch. A successful launch check does not prove a window
-appeared. No PATH, profile, registry or installer changes are required.
+an explicit test launch. A launch check alone cannot prove a window opened.
+No PATH, profile, registry or installer changes are required.
 
 Project state defaults to .kryzz-native, separate from .kryzz-evolution.
 There is no SQLite migration. Keep all personal data out of these tests.
 
 The project Apache-2.0 license and third-party notices are included under
 core, desktop and skills. Read both notice inventories together. The CLI
-inventory also covers shared Rust dependencies and the adapted skill texts.
+inventory also covers shared Rust dependencies and adapted skill texts.
 The older desktop notice mentions separate installer tools and CPython.
-No such tools or Python runtime are included in this pair.
-
+These executables use neither those tools nor a Python runtime.

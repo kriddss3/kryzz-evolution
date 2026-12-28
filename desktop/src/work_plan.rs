@@ -4,6 +4,7 @@ use crate::{
     companion::Diagnostic,
     job::{Engine, Files, Selection},
     owner::{self, Entry, Res},
+    routing::Route,
     runtime::{Binding, Core, Cores},
     Options,
 };
@@ -29,7 +30,8 @@ pub struct Draft {
     pub tags: String,
     pub steps: String,
     pub checks: String,
-    pub alibaba: bool,
+    pub route: Route,
+    pub opencode: bool,
     pub model: String,
     pub helper: Diagnostic,
     pub objective: String,
@@ -91,7 +93,8 @@ impl Draft {
             home,
             cli,
             helper,
-            alibaba: false,
+            route: Route::Manual,
+            opencode: false,
             startup,
             objective: String::new(),
             task_id: "work-task".into(),
@@ -174,12 +177,13 @@ impl Draft {
             {
                 self.goal = owner::read_text(&dir.join("direction.txt"), 1600)?;
                 self.project = owner::read_text(&dir.join("project.txt"), 48)?;
-                let ticket = owner::parse(&owner::read_text(&dir.join("ticket.json"), 65536)?)?;
-                self.model = ticket["route"]["model"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned();
-                self.alibaba = ticket["route"]["provider"] == "alibaba";
+                let ticket = owner::metadata(&dir.join("ticket.json"), 65536)?;
+                let route = Route::parse(ticket["route"]["provider"].as_str().unwrap_or_default())?;
+                let model = ticket["route"]["model"].as_str().unwrap_or_default();
+                route.validate(model)?;
+                self.opencode = ticket["interactive"]["mode"] == "user_operated";
+                self.route = route;
+                self.model = model.to_string();
             }
             self.steps = strings(&v["steps"]).collect::<Vec<_>>().join("\n");
             self.tags = strings(&v["tags"]).collect::<Vec<_>>().join(", ");
@@ -294,7 +298,29 @@ impl Draft {
         }
         Ok(owner)
     }
+    pub fn direct_available(&self) -> bool {
+        self.startup.as_ref().is_ok_and(|v| v.direct)
+    }
+    pub fn choose_route(&mut self, route: Route) -> Res<()> {
+        if route.direct() && !self.direct_available() {
+            return Err("This CLI does not advertise the reviewed direct API contract.".into());
+        }
+        if self.route != route {
+            self.route = route;
+            self.opencode = false;
+            self.model = if route == Route::Manual {
+                "operator".to_string()
+            } else {
+                String::new()
+            };
+        }
+        Ok(())
+    }
     pub fn selection(&self) -> Res<Selection> {
+        if self.route.direct() && !self.direct_available() {
+            return Err("Direct coding unavailable for the current CLI.".into());
+        }
+        self.route.validate(&self.model)?;
         let owner = self.document()?;
         let binding = self.cli.clone()?;
         let scope = Selection {
@@ -306,7 +332,8 @@ impl Draft {
             prompt: self.goal.split_whitespace().collect::<Vec<_>>().join(" "),
             engine: Engine {
                 binding,
-                provider: if self.alibaba { "alibaba" } else { "manual" }.into(),
+                provider: self.route.id().into(),
+                opencode: self.route == Route::Manual && self.opencode,
                 model: self.model.trim().to_owned(),
             },
         };

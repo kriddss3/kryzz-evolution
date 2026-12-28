@@ -9,6 +9,10 @@ description = "Offline packager and per-user Windows installer for reviewed Kryz
 
 [workspace]
 
+[features]
+# Windows project edition links its skills library. It does not ship the Linux-only OpenCode helper.
+project-pair = []
+
 [dependencies]
 sha2 = "0.10"
 crc32fast = "1"

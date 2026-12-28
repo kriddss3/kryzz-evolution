@@ -3,6 +3,7 @@ use crate::bundle::*;
 use serde_json::Value;
 use std::path::Path;
 
+#[cfg(not(feature = "project-pair"))]
 fn receipts(
     version: &str,
     cli: &str,
@@ -117,6 +118,24 @@ pub fn probe(root: &Path, bundle: &Bundle) -> Result<()> {
         output.read_to_string(&mut text)?;
         Ok(text)
     };
+    #[cfg(feature = "project-pair")]
+    return project_receipts(
+        &bundle.version,
+        &query("kryzz.exe", &["--version"])?,
+        &query(
+            "kryzz.exe",
+            &["--home", arg, "--json", "desktop", "--check"],
+        )?,
+        &query("kryzz.exe", &["--home", arg, "--json", "capabilities"])?,
+        &query("kryzz.exe", &["--home", arg, "--json", "storage"])?,
+        &query(
+            "kryzz.exe",
+            &[
+                "--home", arg, "--json", "library", "list", "--scope", "builtin",
+            ],
+        )?,
+    );
+    #[cfg(not(feature = "project-pair"))]
     receipts(
         &bundle.version,
         &query("kryzz.exe", &["--version"])?,
@@ -140,7 +159,7 @@ pub fn probe(_: &Path, _: &Bundle) -> Result<()> {
     Err("Packaging requires native Windows x64 compatibility checks".into())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "project-pair")))]
 #[test]
 fn rejects_unwired_or_mismatched_receipts() {
     const GOOD: &str = r#"{"schema":"kryzz.library/v1","online":false,"items":[{"scope":"builtin","title":"Fixture"}]}"#;
@@ -160,4 +179,92 @@ fn rejects_unwired_or_mismatched_receipts() {
     .is_err());
     assert!(test("1.0.0", ok, "{}").is_err());
     assert!(test("1.0.0", ok, &GOOD.replace("Fixture", "Different")).is_err());
+}
+
+#[cfg(feature = "project-pair")]
+fn project_receipts(
+    version: &str,
+    cli: &str,
+    desktop: &str,
+    caps: &str,
+    storage: &str,
+    builtin: &str,
+) -> Result<()> {
+    let d: Value = serde_json::from_str(desktop)?;
+    let c: Value = serde_json::from_str(caps)?;
+    let s: Value = serde_json::from_str(storage)?;
+    let b: Value = serde_json::from_str(builtin)?;
+    if cli.trim() != version
+        || d["cli_version"] != version
+        || d["desktop_version"] != version
+        || d["state"] != "installed"
+        || d["location"] != "sibling"
+        || d["launchable"] != true
+    {
+        return Err("The Windows CLI did not verify this desktop".into());
+    }
+    if c["schema"] != "kryzz.capabilities/v1"
+        || c["cli_version"] != version
+        || c["platform"]["os"] != "windows"
+        || c["platform"]["arch"] != "x86_64"
+        || c["features"]["direct_api"] != true
+        || c["features"]["manual_handoff"] != true
+        || c["features"]["app_docker_grading"] != true
+        || c["features"]["reviewed_export"] != true
+        || c["features"]["host_code"] != false
+        || c["features"]["in_place_edits"] != false
+        || c["features"]["parallel_live"] != false
+        || c["features"]["native_live"] != false
+        || c["automatic_fallback"] != false
+        || c["companion"]["platform_supported"] != false
+    {
+        return Err("Unsupported Windows project or provider capabilities".into());
+    }
+    if s["schema"] != "kryzz.storage/v1"
+        || s["native_home"] != "custom"
+        || s["sqlite_migration"] != false
+        || b["schema"] != "kryzz.library/v1"
+        || b["online"] != false
+        || !b["items"].as_array().is_some_and(|rows| {
+            !rows.is_empty() && rows.iter().all(|item| item["scope"] == "builtin")
+        })
+    {
+        return Err("Unexpected storage or skills response".into());
+    }
+    Ok(())
+}
+
+#[cfg(all(test, feature = "project-pair"))]
+#[test]
+fn project_pair_rejects_fallback_and_missing_direct_support() {
+    use serde_json::json;
+    let d = json!({"state":"installed","cli_version":"1.2.0","desktop_version":"1.2.0","location":"sibling","launchable":true});
+    let c = json!({"schema":"kryzz.capabilities/v1","cli_version":"1.2.0","platform":{"os":"windows","arch":"x86_64"},
+        "features":{"direct_api":true,"manual_handoff":true,"app_docker_grading":true,"reviewed_export":true,
+         "host_code":false,"in_place_edits":false,"parallel_live":false,"native_live":false},
+         "automatic_fallback":false,"companion":{"platform_supported":false}});
+    let s = json!({"schema":"kryzz.storage/v1","native_home":"custom","sqlite_migration":false});
+    let b = json!({"schema":"kryzz.library/v1","online":false,"items":[{"scope":"builtin"}]});
+    let check = |caps: &Value| {
+        project_receipts(
+            "1.2.0",
+            "1.2.0",
+            &d.to_string(),
+            &caps.to_string(),
+            &s.to_string(),
+            &b.to_string(),
+        )
+    };
+    assert!(check(&c).is_ok());
+    for field in [
+        "/automatic_fallback",
+        "/features/direct_api",
+        "/features/host_code",
+        "/features/native_live",
+    ] {
+        let mut changed = c.clone();
+        let val = changed.pointer_mut(field).unwrap();
+        *val = json!(!val.as_bool().unwrap());
+        assert!(check(&changed).is_err());
+    }
 }

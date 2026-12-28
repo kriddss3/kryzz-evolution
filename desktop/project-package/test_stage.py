@@ -48,6 +48,19 @@ class TestStage(unittest.TestCase):
             self.assertEqual(pair, dict(schema="kryzz.desktop-pair/v1", cli_version=stage.VERSION,
                                         desktop_version=stage.VERSION, cli_sha256=stage.PINS[target][0],
                                         desktop_sha256=pin))
+            if target == "windows":
+                inp = stage.installer_input(files)
+                self.assertEqual(len(inp), 5)
+                tree = self.base / "offline input"
+                stage.stage(tree, inp, False)
+                stage.stage(tree, inp, True)
+                self.assertEqual(json.loads((tree / stage.PAIR).read_bytes()), pair)
+                for name, text in files.items():
+                    if "THIRD-PARTY" in name or name.startswith("core/notices/"):
+                        self.assertIn(text, inp["notices/THIRD-PARTY-NOTICES.txt"])
+            else:
+                with self.assertRaises(ValueError):
+                    stage.installer_input(files)
             out = self.base / target
             stage.stage(out, files, False)
             stage.stage(out, files, True)

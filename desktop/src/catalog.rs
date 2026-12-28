@@ -273,7 +273,7 @@ pub fn valid_slug(s: &str) -> bool {
         && !looks_sensitive(s)
 }
 
-fn looks_sensitive(s: &str) -> bool {
+pub(crate) fn looks_sensitive(s: &str) -> bool {
     let t = s.to_ascii_lowercase();
     [
         "sk-",

@@ -153,18 +153,19 @@ fn packaged(exe: &Path) -> Result<Binding> {
         return Err(PACKAGE.into());
     }
     let p: Package = serde_json::from_slice(&bytes).map_err(|_| PACKAGE)?;
+    // Windows uses the two signed-off binaries. Skills are linked into each.
+    // The native-engine companion runs only on Linux.
     let paths = [
         "bin/kryzz.exe",
-        "bin/kryzz-native-engine.exe",
-        "bin/kryzz-skills.exe",
         "bin/kryzz-desktop.exe",
+        "bin/kryzz-desktop.pair.json",
         "notices/LICENSE",
         "notices/THIRD-PARTY-NOTICES.txt",
     ];
-    if p.schema != "kryzz.rust.windows/v1"
+    if p.schema != "kryzz.rust.windows/v2"
         || p.target != "x86_64-pc-windows"
         || p.version != env!("CARGO_PKG_VERSION")
-        || p.version != RUST_VERSION
+        || p.version != crate::job::RUST_RELEASE
         || p.sha256.len() != paths.len()
     {
         return Err(PACKAGE.into());
@@ -176,10 +177,11 @@ fn packaged(exe: &Path) -> Result<Binding> {
             name.ends_with(".exe"),
         )?;
     }
-    Binding::new(
-        base.join("bin/kryzz.exe"),
-        p.sha256["bin/kryzz.exe"].clone(),
-    )
+    let reviewed = crate::paired::direct()?;
+    if reviewed.path != base.join("bin/kryzz.exe") || reviewed.sha256 != p.sha256["bin/kryzz.exe"] {
+        return Err(PACKAGE.into());
+    }
+    Ok(reviewed)
 }
 
 /// Remember the configured pair while switching between two independent homes.
@@ -209,12 +211,18 @@ impl Cores {
             Core::Legacy
         };
         let native = match (&o.rust_cli, &o.rust_sha256) {
-            (None, None) if packaged_here => packaged(exe.as_deref().unwrap()),
+            (path, digest) if packaged_here => {
+                packaged(exe.as_deref().unwrap()).and_then(|binding| {
+                    if path.as_ref().is_some_and(|p| *p != binding.path)
+                        || digest.as_ref().is_some_and(|pin| *pin != binding.sha256)
+                    {
+                        return Err("A paired installation accepts only its own CLI.".into());
+                    }
+                    Ok(binding)
+                })
+            }
             (Some(path), Some(digest)) if !packaged_here => {
                 Binding::new(path.clone(), digest.clone())
-            }
-            _ if packaged_here => {
-                Err("A paired Rust installation only accepts its own CLI.".into())
             }
             _ => Err(MISSING.into()),
         };

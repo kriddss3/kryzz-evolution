@@ -1,6 +1,6 @@
 [package]
 name = "kryzz-desktop"
-version = "0.4.0-rust.3"
+version = "0.4.0-rust.4"
 edition = "2021"
 rust-version = "1.91"
 publish = false
@@ -15,6 +15,9 @@ png = "0.18"
 sha2 = "0.10"
 tempfile = "3"
 kryzz-skills = { path = "../skills-core" }
+
+[dev-dependencies]
+rustls = { version = "=0.23.49", default-features = false, features = ["std", "ring", "tls12"] }
 
 [profile.dev]
 debug = 0

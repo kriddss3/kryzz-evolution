@@ -1,4 +1,4 @@
-"""Stage or compare a reviewed .3 test pair. No subprocesses or network access."""
+"""Stage or compare a reviewed .4 test pair. No subprocesses or network access."""
 
 import argparse
 import hashlib
@@ -11,17 +11,17 @@ import tomllib
 
 
 DESKTOP = Path(__file__).resolve().parents[1]
-VERSION = "0.4.0-rust.3"
+VERSION = "0.4.0-rust.4"
 PAIR = "bin/kryzz-desktop.pair.json"
 # Independently reviewed raw executable and input MANIFEST.sha256 pins.
 PINS = {
     "windows": (
-        "1fabd8e4d014e4ffb730c22665b6bfbdb0e37714b6f2ac9d9f16679b8921cce8",
-        "d57ac8b42f126bedccb465c77b1956ca241cb4af655ba7624401fbfed4719ef9",
+        "c299dd0cde67916f11ec5528372623d3d40f644df4da6228bea8d8b86bf62f57",
+        "e18552b35b93e551a9a827caf82715a35eb7b699ec204ebd5f736e51a786ab12",
     ),
     "linux": (
-        "e5241f01407f2314e5be4f4b575f712449477b714c0ab14a5ba136307272cd85",
-        "e6d7be9561be13c9dd75909a97e8d45809d022f4c9e84a8b9a67236311243981",
+        "bf6621486cc4e79f29da73a8ac72d0c35b81d4a9f3f286b8c4ea76631a496dae",
+        "32c728b0a20603041d0d371b834d2cf27396a53cf828e6431ac28d582e19fdcd",
     ),
 }
 
@@ -55,7 +55,7 @@ def read(path, pin=None):
 
 
 def native_gui(data, platform):
-    require(VERSION.encode() in data, "Expected .3 desktop version missing from binary")
+    require(VERSION.encode() in data, "Expected .4 desktop version missing from binary")
     if platform == "windows":
         pe = int.from_bytes(data[60:64], "little")
         require(data[:2] == b"MZ" and pe >= 64 and
@@ -75,7 +75,7 @@ def payload(platform, core, desktop, desktop_sha256):
     require(desktop.name == "kryzz-desktop" + suffix, "Unexpected desktop filename")
     package = tomllib.loads(read(DESKTOP / "Cargo.toml").decode())["package"]
     require(package["name"] == "kryzz-desktop" and package["version"] == VERSION,
-            "Review the matching .3 desktop source first")
+            "Review the matching .4 desktop source first")
     cli = read(core / ("kryzz" + suffix), cli_pin)
     gui = read(desktop, desktop_sha256)
     require(sha(gui) != cli_pin, "The CLI cannot be the desktop")
@@ -87,7 +87,7 @@ def payload(platform, core, desktop, desktop_sha256):
         "READ-ME-FIRST.txt": read(DESKTOP / "project-package" / "READ-ME-FIRST.txt"),
         "bin/kryzz" + suffix: cli,
         "bin/kryzz-desktop" + suffix: gui,
-        PAIR: (json.dumps(pair, indent=2) + "\n").encode(),
+        PAIR: (json.dumps(pair, indent=2, sort_keys=True) + "\n").encode(),
         "desktop/LICENSE": read(DESKTOP / "LICENSE"),
         "desktop/THIRD-PARTY-NOTICES.txt": read(DESKTOP / "notices" / f"third-party-{platform}.txt"),
         "skills/LICENSE": read(DESKTOP.parent / "skills-core" / "LICENSE"),
@@ -101,6 +101,26 @@ def payload(platform, core, desktop, desktop_sha256):
         f"{sha(value)}  {name}\n" for name, value in sorted(files.items())
     ).encode()
     return files
+
+
+def installer_input(files):
+    """Make the five inputs to the offline Rust v2 inventory, never authorize them."""
+    names = ("bin/kryzz.exe", "bin/kryzz-desktop.exe", PAIR)
+    require(all(name in files for name in names), "Windows sibling files required")
+    notices = ["desktop/THIRD-PARTY-NOTICES.txt", "core/THIRD-PARTY-NOTICES.txt"]
+    notices.extend(sorted(name for name in files if name.startswith("core/notices/")))
+    require(len(notices) > 2, "Shared dependency licenses missing")
+    require(files["core/LICENSE"] == files["desktop/LICENSE"] == files["skills/LICENSE"],
+            "Mismatched license texts")
+    content = b""
+    for name in notices:
+        chunk = files[name]
+        chunk.decode("utf-8")
+        require(b"\x00" not in chunk, "Invalid attribution text")
+        content += b"\n\n---- " + name.encode("ascii") + b" ----\n\n" + chunk
+    return {**{name: files[name] for name in names},
+            "notices/LICENSE": files["desktop/LICENSE"],
+            "notices/THIRD-PARTY-NOTICES.txt": content}
 
 
 def destination(root):
@@ -165,16 +185,22 @@ def stage(root, files, verify_only):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=PINS)
-    parser.add_argument("--core", type=Path, required=True, help="Unmodified extracted .3 CLI directory")
+    parser.add_argument("--core", type=Path, required=True, help="Unmodified extracted .4 CLI directory")
     parser.add_argument("--desktop", type=Path, required=True)
     parser.add_argument("--desktop-sha256", required=True, help="Previously reviewed final binary digest")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--installer-input", action="store_true", help="Prepare unapproved Windows project-pair inventory inputs only")
     parser.add_argument("--verify", action="store_true", help="Compare an existing stage without writing")
     args = parser.parse_args()
     try:
         content = payload(args.platform, args.core, args.desktop, args.desktop_sha256)
+        if args.installer_input:
+            content = installer_input(content)
         stage(args.out, content, args.verify)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(2, f"Blocked. {error}\n")
     print(f"Verified private {args.platform} x64 test files. No execution or installation.")
-    print(f"MANIFEST.sha256  {sha(content['MANIFEST.sha256'])}")
+    if args.installer_input:
+        print("Installer input only. Review the five files before running the Rust inventory tool.")
+    else:
+        print(f"MANIFEST.sha256  {sha(content['MANIFEST.sha256'])}")

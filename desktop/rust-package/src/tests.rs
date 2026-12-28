@@ -27,15 +27,37 @@ fn header(tag: u8, gui: bool) -> Vec<u8> {
     b[300] = tag;
     b
 }
+#[cfg(feature = "project-pair")]
+fn write_pair(root: &Path, version: &str) -> Result<()> {
+    let pair = serde_json::json!({"schema":"kryzz.desktop-pair/v1","cli_version":version,
+        "desktop_version":version,"cli_sha256":digest(&fs::read(root.join(FILES[0]))?),
+        "desktop_sha256":digest(&fs::read(root.join(FILES[1]))?)});
+    fs::write(
+        root.join(FILES[2]),
+        format!("{}\n", serde_json::to_string_pretty(&pair)?),
+    )?;
+    Ok(())
+}
 fn fixture(parent: &Path, name: &str, version: &str) -> Result<PathBuf> {
     let source = parent.join(name);
     fs::create_dir_all(source.join("bin"))?;
     fs::create_dir(source.join("notices"))?;
-    for (i, file) in FILES.iter().take(4).enumerate() {
-        write_new(&source.join(file), &header(i as u8, i == 3))?;
+    for (i, file) in FILES.iter().filter(|f| f.ends_with(".exe")).enumerate() {
+        write_new(
+            &source.join(file),
+            &header(i as u8, file.ends_with("-desktop.exe")),
+        )?;
     }
-    write_new(&source.join(FILES[4]), include_bytes!("../../LICENSE"))?;
-    write_new(&source.join(FILES[5]), &[b'n'; 1100])?;
+    #[cfg(feature = "project-pair")]
+    write_pair(&source, version)?;
+    write_new(
+        &source.join("notices/LICENSE"),
+        include_bytes!("../../LICENSE"),
+    )?;
+    write_new(
+        &source.join("notices/THIRD-PARTY-NOTICES.txt"),
+        &[b'n'; 1100],
+    )?;
     let bytes = inventory(&source, version, Layout::Input)?;
     write_new(&source.join(RELEASE), &bytes)?;
     Ok(source)
@@ -86,6 +108,9 @@ fn install_update_rollback_and_uninstall_preserve_other_app_and_projects() -> Re
     fs::create_dir(p.join("KryzzEvolution"))?;
     let legacy = p.join("KryzzEvolution/data");
     write_new(&legacy, b"legacy")?;
+    fs::create_dir(p.join(".kryzz-evolution"))?;
+    let db = p.join(".kryzz-evolution/legacy.sqlite");
+    write_new(&db, b"prior database")?;
     let state = p.join("native-state.json");
     write_new(&state, b"private project")?;
     let mut path = "A;B".to_owned();
@@ -104,6 +129,7 @@ fn install_update_rollback_and_uninstall_preserve_other_app_and_projects() -> Re
     assert!(!p.join(APP).exists());
     assert_eq!(fs::read(legacy)?, b"legacy");
     assert_eq!(fs::read(state)?, b"private project");
+    assert_eq!(fs::read(db)?, b"prior database");
     Ok(())
 }
 
@@ -189,6 +215,8 @@ fn blocks_unknown_marker_recovery_and_version_reuse() -> Result<()> {
     let a = fixture(p, "original", "1.0.0")?;
     let b = fixture(p, "mutated", "1.0.0")?;
     fs::write(b.join(FILES[0]), header(125, false))?;
+    #[cfg(feature = "project-pair")]
+    write_pair(&b, "1.0.0")?;
     fs::write(b.join(RELEASE), inventory(&b, "1.0.0", Layout::Portable)?)?;
     let mut path = String::new();
     simulate(p, &a, Action::Install, &mut path)?;
@@ -327,5 +355,21 @@ fn output_uses_exact_inventory_and_pins_the_outer_zip() -> Result<()> {
         body = &body[30 + n + len..];
     }
     assert!(expected.is_empty() && body.starts_with(b"PK\x01\x02"));
+    Ok(())
+}
+
+#[cfg(feature = "project-pair")]
+#[test]
+fn rejects_inconsistent_project_pair_even_during_inventory() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = fixture(tmp.path(), "pair", "1.1.0")?;
+    write_pair(&root, "1.1.1")?;
+    assert!(inventory(&root, "1.1.0", Layout::Portable).is_err());
+    write_pair(&root, "1.1.0")?;
+    fs::write(root.join(FILES[0]), header(88, false))?;
+    assert!(inventory(&root, "1.1.0", Layout::Portable).is_err());
+    write_pair(&root, "1.1.0")?;
+    fs::write(root.join(FILES[1]), header(89, true))?;
+    assert!(inventory(&root, "1.1.0", Layout::Portable).is_err());
     Ok(())
 }

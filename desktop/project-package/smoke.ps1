@@ -16,8 +16,8 @@ if ($local -notmatch '^[A-Za-z]:\\') { throw 'Choose a local profile.' }
 $root = Join-Path $local "KryzzProjectTest-$Tag"
 $state = Join-Path $local ("KryzzProjectState-" + [Guid]::NewGuid().ToString('N'))
 if (Test-Path -LiteralPath $state) { throw 'Expected an unused test home.' }
-$version = '0.4.0-rust.3'
-$pin = '1fabd8e4d014e4ffb730c22665b6bfbdb0e37714b6f2ac9d9f16679b8921cce8'
+$version = '0.4.0-rust.4'
+$pin = 'c299dd0cde67916f11ec5528372623d3d40f644df4da6228bea8d8b86bf62f57'
 
 function Assert-PlainPath([string]$Path) {
     if ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) {
@@ -55,7 +55,7 @@ function Test-PairTree([string]$Folder, [string]$Prefix) {
 }
 if ($expected['bin/kryzz.exe'] -cne $pin -or
     -not $expected.ContainsKey('bin/kryzz-desktop.exe') -or
-    -not $expected.ContainsKey('bin/kryzz-desktop.pair.json')) { throw 'Missing .3 Windows pair.' }
+    -not $expected.ContainsKey('bin/kryzz-desktop.pair.json')) { throw 'Missing .4 Windows pair.' }
 Test-PairTree $root ''
 if ($expected.Count -ne 0) { throw 'One or more staged files are missing.' }
 
@@ -69,14 +69,17 @@ $c = Invoke-PairCheck @('capabilities')
 if ($c.schema -cne 'kryzz.capabilities/v1' -or $c.cli_version -cne $version -or
     $c.platform.os -cne 'windows' -or $c.platform.arch -cne 'x86_64' -or
     $c.contracts.desktop_pair -cne 'kryzz.desktop-pair/v1' -or
-    !$c.features.manual_handoff -or !$c.features.desktop_launch -or $c.limits.calls -ne 0 -or
-    $c.live_coding -or $c.automatic_fallback -or $c.companion.platform_supported -or
+    !$c.features.manual_handoff -or !$c.features.desktop_launch -or $c.limits.calls -ne 2 -or
+    !$c.features.direct_api -or !$c.live_coding -or !$c.features.opencode_handoff -or
+    $c.direct.schema -cne 'kryzz.direct/v1' -or $c.direct.live_tested -or
+    ($c.direct.services.provider -join ',') -cne 'openrouter,deepseek,openai' -or
+    !$c.direct.approval_required -or $c.direct.tools -or $c.automatic_fallback -or $c.companion.platform_supported -or
     $c.companion.live -or $c.features.native_live -or $c.features.parallel_live) {
     throw 'Unexpected capabilities.'
 }
 $s = Invoke-PairCheck @('storage')
 if ($s.schema -cne 'kryzz.storage/v1' -or $s.native_home -cne 'custom' -or
-    !$s.manual_projects -or $s.sqlite_migration -or $s.live_coding) { throw 'Unexpected storage.' }
+    !$s.manual_projects -or $s.sqlite_migration -or !$s.live_coding) { throw 'Unexpected storage.' }
 $p = Invoke-PairCheck @('project', 'status')
 if ($p.schema -cne 'kryzz.project/v1' -or $p.project -cne 'pair-smoke' -or
     $p.state -cne 'closed') { throw 'Expected a fresh selection.' }
@@ -84,7 +87,7 @@ $d = Invoke-PairCheck @('desktop', '--check')
 if ($d.state -cne 'installed' -or $d.location -cne 'sibling' -or !$d.launchable -or
     $d.cli_version -cne $version -or $d.desktop_version -cne $version -or
     (Test-Path -LiteralPath $state)) { throw 'Unexpected desktop check or test state write.' }
-Write-Output 'Verified .3 sibling pair and manual-only CLI. Grading and GUI initialization remain untested.'
+Write-Output 'Verified .4 sibling pair and provider metadata. No account, GUI initialization or grading tested.'
 if ($Launch) {
     $started = Invoke-PairCheck @('desktop')
     if ($started.state -cne 'launched' -or $started.pid -le 0) { throw 'Launch failed.' }

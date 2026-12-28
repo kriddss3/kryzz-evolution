@@ -16,6 +16,7 @@ mod owner;
 mod paint;
 mod paired;
 mod panels;
+mod routing;
 mod runtime;
 mod skill_ui;
 mod studio;

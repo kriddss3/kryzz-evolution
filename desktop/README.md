@@ -1,8 +1,8 @@
 # Kryzz Evolution Desktop
 
-The Rust desktop now opens a real browser-app project. Read the [project guide](PROJECTS.md) for a two-file walkthrough, the [verification record](PROJECT_TESTING.md) for measured results and limits, and [private pairing](project-package/README.md) for the matching Rust CLI. This source preview targets `0.4.0-rust.3`. **Manual handoff works. Live coding and paid search are unavailable.** There is no new end-user installer.
+This Rust desktop opens a selected browser app. Choose **manual handoff** or **one explicitly approved API request** to OpenRouter, DeepSeek or OpenAI. Review the exact HTTPS body and charge authorization, inspect the proposed diff and run independent Docker checks. Approval exports a new folder. Rollback restores the originals to a separate folder.
 
-Choose a trusted source directory, inspect files, define private checks and write a task. Confirm exactly which files to freeze, then copy the request and import an operator's reply. A local Docker verifier checks the reply before you decide whether to export the reviewed files or patch. Rollback creates a fresh copy. Legacy SQLite projects stay under `.kryzz-evolution` and native projects use `.kryzz-native`.
+The reviewed CLI is `0.4.0-rust.4`. External accounts, provider behavior and Windows execution are unverified. The CLI launcher clears credentials. The [project guide](PROJECTS.md) explains both ways to authorize a direct request, file limits and a small example. See the [verification record](PROJECT_TESTING.md) and [private package procedure](project-package/README.md). Keep a working v0.3 installation in place. This preview uses `.kryzz-native` and leaves `.kryzz-evolution` separate. No installer update or SQLite migration is included.
 
 ## Build the project workspace
 
@@ -15,7 +15,7 @@ cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-For an independently verified development CLI, launch the binary with `--rust-cli ABSOLUTE_PATH --rust-sha256 VERIFIED_DIGEST`. A matched staged pair also supports direct launch. Project work requires no Python. See [testing](PROJECT_TESTING.md) for integration-test prerequisites.
+For development with the exact supported CLI, launch the binary with `--rust-cli ABSOLUTE_PATH --rust-sha256 VERIFIED_DIGEST`. A matched staged pair also supports direct launch. Direct builds require the compiled platform pin. Project work requires no Python. See [testing](PROJECT_TESTING.md) for integration-test prerequisites.
 
 ## Skills source preview
 

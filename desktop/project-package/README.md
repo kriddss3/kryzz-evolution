@@ -1,10 +1,12 @@
-# Private .3 project pair
+# Private .4 project pair
 
 Internal x86-64 integration tests only. The supplied Windows CLI is an unsigned
-cross-build check. This workflow creates a fresh directory, never an installer
-or public release. Keep the tests private. Do not replace an installation,
-edit PATH, migrate SQLite or copy existing state. Manual projects have zero
-service calls. There is no live engine, automatic fallback or paid research.
+cross-build check. This workflow stages a fresh private test pair.
+It also supports separate installer input for independent review. Keep the tests private. Do not replace an installation,
+edit PATH, migrate SQLite or copy existing state. Use no credentials during these checks. Manual projects use no service calls.
+Direct API requests require explicit authorization. Provider connections have
+only been exercised against local scripted HTTPS. Live OpenCode automation,
+automatic fallback and paid search remain unavailable.
 
 ## Create and compare the stage
 
@@ -29,16 +31,16 @@ For example, in Bash
 set -eu
 private=$(mktemp -d /tmp/kryzz-pair-XXXXXXXX)
 win=(windows --core "$CORE_WINDOWS" --desktop "$GUI_WINDOWS"
-     --desktop-sha256 "$GUI_WINDOWS_SHA256" --out "$private/KryzzProjectTest-win01")
+     --desktop-sha256 "$GUI_WINDOWS_SHA256" --out "$private/KryzzProjectTest-win02")
 python3 -B stage.py "${win[@]}"
 python3 -B stage.py "${win[@]}" --verify
 ```
 
 The tool checks both input CLI pins (executable and original inventory),
-the GUI digest and x64 format, and desktop Cargo version `0.4.0-rust.3`.
+the GUI digest and x64 format, and desktop Cargo version `0.4.0-rust.4`.
 It writes real copies of both executables plus the exact five-field
-`bin/kryzz-desktop.pair.json` for `kryzz.desktop-pair/v1`. This route ignores
-the earlier `KRYZZ-RUST-RELEASE.json`. Only the new pair belongs in `bin`.
+`bin/kryzz-desktop.pair.json` for `kryzz.desktop-pair/v1`. The private portable pair has its own inventory.
+Only the two programs and the pairing file belong in `bin`.
 The core notices, Windows build warning, desktop notices and project licenses
 are preserved separately. The existing desktop notices mention prior tooling.
 They do not imply that a Python runtime, installer or separate skill executable
@@ -56,7 +58,7 @@ Use a clean non-admin Windows account with private local storage, no provider
 credentials and a trusted PowerShell session. Keep the prior
 `%LOCALAPPDATA%\KryzzEvolution\bin` and native or legacy data untouched.
 Either copy the verified tree privately to a **new**
-`%LOCALAPPDATA%\KryzzProjectTest-win01` directory without merging or stage
+`%LOCALAPPDATA%\KryzzProjectTest-win02` directory without merging or stage
 directly there from the reviewed inputs with the same arguments. The root
 must contain `MANIFEST.sha256` and `bin` directly. Check ACLs to exclude other
 writers. Use local files without links, junctions or hard links.
@@ -65,17 +67,17 @@ From this reviewed source directory, set `$reviewed` to the independently
 retained **inventory** digest and use Windows PowerShell 5.1 or newer.
 
 ```powershell
-.\smoke.ps1 -Tag win01 -ManifestSha256 $reviewed
+.\smoke.ps1 -Tag win02 -ManifestSha256 $reviewed
 # Only after the read-only checks pass and the tester chooses to open the UI
-.\smoke.ps1 -Tag win01 -ManifestSha256 $reviewed -Launch
+.\smoke.ps1 -Tag win02 -ManifestSha256 $reviewed -Launch
 ```
 
-The script checks the inventory, CLI pin, manual-only capabilities, isolated
+The script checks the inventory, CLI pin, direct and manual capabilities, isolated
 storage, closed selection and sibling launchability. The first command should
 create no state. Explicit launch uses a fresh `KryzzProjectState-<guid>`
 under Local AppData and prints its location. A PID confirms process creation
-only. Record the actual window, selected `pair-smoke` project, disabled live
-controls and usable keyboard navigation. Close the app before retesting.
+only. Record the actual window, selected `pair-smoke` project, missing key
+guidance, manual controls, provider disclosure and keyboard navigation. Close the app before retesting.
 
 ## Linux x86-64
 
@@ -85,7 +87,7 @@ Use the corresponding Linux inputs, with `GUI_LINUX` pointing at the reviewed
 ```bash
 set -eu
 private=$(mktemp -d /tmp/kryzz-pair-XXXXXXXX)
-out="$private/KryzzProjectTest-linux01"
+out="$private/KryzzProjectTest-linux02"
 lin=(linux --core "$CORE_LINUX" --desktop "$GUI_LINUX"
      --desktop-sha256 "$GUI_LINUX_SHA256" --out "$out")
 python3 -B stage.py "${lin[@]}"
@@ -98,12 +100,24 @@ cli=("$out/bin/kryzz" --home "$base" -p pair-smoke --json)
 "${cli[@]}" desktop --check
 ```
 
-Expect `live_coding=false`, custom storage without migration, a closed project
+Expect `live_coding=true`, `direct.live_tested=false`, `features.native_live=false`,
+custom storage without migration, a closed project
 and a launchable sibling pair with both versions matching. From a supported
 display session, explicitly run `"${cli[@]}" desktop` to inspect the window.
 Linux results cannot establish Windows readiness. For packaging regression
 tests, run `python3 -B test_stage.py --windows "$CORE_WINDOWS" --linux "$CORE_LINUX"`.
 These tests use inert GUI headers in temporary directories and execute no binaries.
+
+## Native installer input
+
+Keep the portable QA directory separate from the installer input. For the
+latter, stage the same reviewed Windows inputs with `--installer-input` and
+a new output path. Run `--verify` with the same flag. This creates five files.
+Follow the [v2 setup process](../rust-package/README.md) for inventory, review
+and Windows testing. The setup compatibility probe enforces the exact pairing
+and direct API requirements. Do not approve a build by copying a digest from
+its own inventory. No release is approved in this tree. Existing v0.3 tools
+and the legacy install location remain separate.
 
 ## Manual acceptance
 
@@ -124,3 +138,8 @@ These tests use inert GUI headers in temporary directories and execute no binari
    back to another fresh folder. Verify original source and earlier installs
    remain intact. Record per-platform results, versions, hashes and blockers
    without secrets, private source or task contents.
+5. With no provider key, select each direct service and specify a model ID.
+   Review its destination, one-call ceiling, body and approval digest. Leave
+   sharing and payment unapproved. Withdraw the ticket. No real account
+   access is needed. The [separate local transport test](../PROJECT_TESTING.md)
+   exercises accepted and rejected responses without reaching a service.

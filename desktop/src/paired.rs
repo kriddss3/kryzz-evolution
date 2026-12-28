@@ -1,4 +1,4 @@
-//! Reverse verification of the .3 launcher's sibling pair and read-only
+//! Reverse verification of the Rust launcher's sibling pair and read-only
 //! discovery. The installer must establish the initial trust in these bytes.
 //! A local manifest proves consistency, not publisher identity.
 use crate::{
@@ -42,6 +42,7 @@ pub struct Info {
     pub legacy: bool,
     /// Compiled platform support. Installation is still unchecked.
     pub companion: bool,
+    pub direct: bool,
 }
 
 fn trusted(path: &Path, file: bool) -> Res<()> {
@@ -202,16 +203,19 @@ fn pair(cli: &Path, desktop: &Path) -> Res<String> {
     Ok(cli_pin.to_owned())
 }
 
-/// Direct starts accept only the published test input for this target.
-/// Even a matching sibling manifest cannot grant authority to another CLI.
+/// Neither a locally supplied digest nor a self-reported capability can
+/// authorize credential forwarding. Direct requests require a reviewed image.
+pub fn approved_cli() -> Res<&'static str> {
+    Ok(match (env::consts::OS, env::consts::ARCH) {
+        ("linux", "x86_64") => crate::job::LINUX_PIN,
+        ("windows", "x86_64") => "c299dd0cde67916f11ec5528372623d3d40f644df4da6228bea8d8b86bf62f57",
+        _ => return Err(INCOMPATIBLE.into()),
+    })
+}
 pub fn direct() -> Res<Binding> {
     let desktop = env::current_exe().map_err(|_| BAD_PAIR)?;
     let cli = desktop.with_file_name(format!("kryzz{}", env::consts::EXE_SUFFIX));
-    let pin = match (env::consts::OS, env::consts::ARCH) {
-        ("linux", "x86_64") => crate::job::LINUX_PIN,
-        ("windows", "x86_64") => "1fabd8e4d014e4ffb730c22665b6bfbdb0e37714b6f2ac9d9f16679b8921cce8",
-        _ => return Err(INCOMPATIBLE.into()),
-    };
+    let pin = approved_cli()?;
     if pair(&cli, &desktop)? != pin {
         return Err(BAD_PAIR.into());
     }
@@ -271,20 +275,27 @@ fn capabilities() -> Value {
         "contracts":{"project":"kryzz.project/v1","owner":"kryzz.app/v2","exchange":"kryzz.exchange/v2",
             "events":"kryzz.events/v1","desktop_pair":"kryzz.desktop-pair/v1"},
         "features":{"desktop_launch":true,"library":true,"skill_drop_in":true,"project_open":true,
-            "manual_handoff":true,"app_docker_grading":true,"reviewed_export":true,"rollback":true,
+            "manual_handoff":true,"direct_api":true,"opencode_handoff":true,"app_docker_grading":true,"reviewed_export":true,"rollback":true,
             "learning_gate":true,"native_live":false,"parallel_live":false,"host_code":false,
             "in_place_edits":false},
-        "project_commands":["open","status","plan","prompt","cancel","check","approve","rollback"],
+        "direct":{"approval_required":true,"credential_source":"process_environment","live_tested":false,
+            "max_calls":2,"max_output":8192,"max_request_bytes":65536,"max_response_bytes":524288,
+            "max_seconds":90,"max_tokens":100000,"schema":"kryzz.direct/v1",
+            "services":[{"credential_env":"OPENROUTER_API_KEY","endpoint":"https://openrouter.ai/api/v1/chat/completions","provider":"openrouter"},
+            {"credential_env":"DEEPSEEK_API_KEY","endpoint":"https://api.deepseek.com/chat/completions","provider":"deepseek"},
+            {"credential_env":"OPENAI_API_KEY","endpoint":"https://api.openai.com/v1/chat/completions","provider":"openai"}],
+            "tools":false,"transport_requires_docker":false,"verification_requires_docker":true},
+        "project_commands":["open","status","plan","prompt","send","cancel","check","approve","rollback"],
         "requirements":{"desktop_launch":"verified_sibling_pair","app_docker_grading":"pinned_local_docker_image",
-            "build_routes":["manual","alibaba"],"critic":"rules","reviewer":"rules"},
-        "limits":{"calls":0,"grade_seconds":180,"selected_files":32,"editable_files":12,
+            "build_routes":["manual","alibaba","openrouter","deepseek","openai"],"critic":"rules","reviewer":"rules"},
+        "limits":{"calls":2,"grade_seconds":180,"selected_files":32,"editable_files":12,
             "file_bytes":49152,"source_bytes":196608,"prompt_bytes":1600,
             "suffixes":[".js",".mjs",".html",".css",".json"]},
         "storage":{"default":NATIVE,"legacy":LEGACY,"sqlite_migration":false},
         "companion":{"protocol":"0.4.0","platform_supported":supported,"installation":"unchecked",
             "catalog":supported,"probe":supported,"replay_events":supported,"parallel_dry_run":supported,
             "live":false,"worker_sha256":WORKER_PIN,"engine_sha256":supported.then_some(ENGINE_PIN)},
-        "live_coding":false,"automatic_fallback":false
+        "live_coding":true,"automatic_fallback":false
     })
 }
 
@@ -397,6 +408,8 @@ pub fn discover(binding: &Binding, home: &Path) -> Res<Info> {
     Ok(Info {
         legacy: check_storage(&storage, home)?,
         companion,
+        direct: caps["features"]["direct_api"] == true
+            && approved_cli().is_ok_and(|p| p == binding.sha256),
     })
 }
 
@@ -420,7 +433,7 @@ fn check_storage(storage: &Value, home: &Path) -> Res<bool> {
     ) || *storage
         != json!({"schema":"kryzz.storage/v1","native_home":native,
             "legacy_home":LEGACY,"legacy_state":state,"sqlite_migration":false,
-            "live_coding":false,"manual_projects":true})
+            "live_coding":true,"manual_projects":true})
     {
         return Err(INCOMPATIBLE.into());
     }
@@ -441,7 +454,10 @@ mod tests {
         for (field, value) in [
             ("/cli_version", json!("0.4.0-rust.2")),
             ("/automatic_fallback", json!(true)),
-            ("/live_coding", json!(true)),
+            ("/live_coding", json!(false)),
+            ("/direct/live_tested", json!(true)),
+            ("/direct/services/0/endpoint", json!("altered")),
+            ("/features/direct_api", json!(false)),
             ("/features/native_live", json!(true)),
             ("/features/parallel_live", json!(true)),
             ("/features/host_code", json!(true)),
@@ -458,7 +474,7 @@ mod tests {
         assert!(check_capabilities(&unknown).is_err());
 
         let mut storage = json!({"schema":"kryzz.storage/v1","legacy_home":LEGACY,"native_home":NATIVE,
-            "legacy_state":"directory_present","manual_projects":true,"live_coding":false,"sqlite_migration":false});
+            "legacy_state":"directory_present","manual_projects":true,"live_coding":true,"sqlite_migration":false});
         let home = Path::new(NATIVE);
         assert!(check_storage(&storage, home).unwrap());
         storage["legacy_state"] = json!("unknown");
@@ -507,7 +523,7 @@ mod tests {
 
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     #[test]
-    #[ignore = "requires the reviewed .3 Linux x86_64 CLI in KRYZZ_TEST_PROJECT_CLI"]
+    #[ignore = "requires the reviewed .4 Linux x86_64 CLI in KRYZZ_TEST_PROJECT_CLI"]
     fn verified_project_cli_metadata_and_launch_identity() {
         // Re-enter exactly this test as a copied executable in an isolated
         // process, so no tests modify the parent's process-wide environment.

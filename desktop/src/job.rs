@@ -1,10 +1,11 @@
 //! A single, consent-bounded work cycle in a fresh private directory.
 //! No shell, model-generated commands, project hooks or in-place writes.
 use crate::{
-    catalog::{valid_model, valid_slug},
+    catalog::valid_slug,
     diff::digest,
     native_lessons::digest as json_hash,
     owner::{self, Res},
+    routing::Route,
     runtime::Binding,
 };
 use serde_json::{json, Value};
@@ -21,8 +22,11 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-pub const RUST_RELEASE: &str = "0.4.0-rust.3";
-pub const LINUX_PIN: &str = "e5241f01407f2314e5be4f4b575f712449477b714c0ab14a5ba136307272cd85";
+#[path = "direct.rs"]
+mod direct;
+pub use direct::{Dispatch, INTERRUPTED};
+pub const RUST_RELEASE: &str = "0.4.0-rust.4";
+pub const LINUX_PIN: &str = "bf6621486cc4e79f29da73a8ac72d0c35b81d4a9f3f286b8c4ea76631a496dae";
 pub const STOPPED: &str =
     "Stop requested. The desktop will not retry or export. Inspect project status before resuming.";
 const DRIFT: &str =
@@ -94,10 +98,20 @@ fn tag(val: &str) -> bool {
 pub struct Engine {
     pub binding: Binding,
     pub provider: String,
+    pub opencode: bool,
     pub model: String,
 }
 impl Engine {
+    pub fn destination(&self) -> Res<&'static str> {
+        Route::parse(&self.provider)?.destination()
+    }
+    pub fn direct(&self) -> bool {
+        Route::parse(&self.provider).is_ok_and(Route::direct)
+    }
     pub fn label(&self) -> String {
+        if self.opencode {
+            return format!("OpenCode handoff / {}", self.model);
+        }
         format!("{} / {}", self.provider, self.model)
     }
 }
@@ -132,11 +146,18 @@ impl Selection {
             "Keep the installed CLI outside selected source.",
         )?;
         binding.checked()?;
+        let route = Route::parse(&self.engine.provider)?;
+        route.validate(&self.engine.model)?;
         check(
-            matches!(self.engine.provider.as_str(), "manual" | "alibaba")
-                && valid_model(&self.engine.model),
-            "Choose a manual or interactive provider and enter a model ID.",
+            !self.engine.opencode || route == Route::Manual,
+            "OpenCode handoff requires an explicit manual route.",
         )?;
+        if route.direct() {
+            check(
+                binding.sha256 == crate::paired::approved_cli()?,
+                "Use the matched Rust release for direct work.",
+            )?;
+        }
         owner::direction(&self.prompt)?;
         Ok(())
     }
@@ -153,6 +174,10 @@ pub struct Session {
     pub dir: PathBuf,
     pub routes: Value,
     pub packet: String,
+    pub authorization: Value,
+    pub transport: String,
+    pub proposal: Value,
+    pub proposed_diff: String,
     pub ticket: String,
     pub candidate: String,
     pub answer: String,
@@ -173,8 +198,10 @@ impl Review {
         self.report["id"].as_str().unwrap_or_default()
     }
 }
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum Action {
+    Send(Box<Dispatch>),
+    ImportProposal(Session),
     Open(Selection),
     Freeze(Session),
     Reopen(Selection, PathBuf),
@@ -201,6 +228,7 @@ pub enum ResultPage {
 #[derive(Clone, Debug)]
 pub enum Progress {
     Step(usize, String),
+    Sending,
 
     Location(PathBuf),
     Grading,
@@ -221,6 +249,14 @@ impl Worker<'_> {
     pub fn run(&mut self, action: Action) -> Res<ResultPage> {
         self.checkpoint()?;
         match action {
+            Action::Send(request) => request.run(self),
+            Action::ImportProposal(mut s) => {
+                self.note(0, "Checking the proposal, one-use ticket and raw diff")?;
+                s.unchanged()?;
+                s.load_proposal(None)?;
+                self.checkpoint()?;
+                Ok(ResultPage::Validated(s))
+            }
             Action::Reopen(scope, dir) => {
                 Session::reopen(scope, dir, self).map(ResultPage::Reviewed)
             }
@@ -301,13 +337,15 @@ impl Session {
     fn build_command(&self, args: &[&str]) -> Res<(Command, fs::File)> {
         owner::directory(&self.dir)?;
         let (mut c, image) = crate::paired::project_command(&self.scope.engine.binding, &self.dir)?;
-        // The application CLI is exclusively an offline exchange and verifier.
-        // It never receives the engine's API variable or any spend flags.
+        // Offline actions never receive a provider key or spend flag.
         check(
-            !args
-                .iter()
-                .any(|a| matches!(*a, "--allow-live" | "--allow-native" | "--allow-spend")),
-            "This build supports manual projects only.",
+            !args.iter().any(|a| {
+                matches!(
+                    *a,
+                    "--allow-live" | "--allow-native" | "--allow-spend" | "--allow-share" | "send"
+                )
+            }),
+            "Offline actions do not have permission to use a provider.",
         )?;
         if args != ["--version"] {
             c.arg("--home")
@@ -451,6 +489,10 @@ impl Session {
             dir,
             routes: Value::Null,
             packet: String::new(),
+            authorization: Value::Null,
+            transport: String::new(),
+            proposal: Value::Null,
+            proposed_diff: String::new(),
             ticket: String::new(),
             candidate: String::new(),
             answer: String::new(),
@@ -530,12 +572,25 @@ impl Session {
             path(&self.path("plan"))?,
         ])?;
         self.selection_matches(&planned, "planned")?;
-        w.note(
-            0,
-            "Setting the selected manual route and rule-based reviewers",
-        )?;
+        w.note(0, "Checking the selected builder and rule-based reviewers")?;
         let engine = &self.scope.engine;
-        self.app(&["route", "build", &engine.provider, &engine.model])?;
+        if engine.direct() {
+            self.check_provider()?;
+            self.app(&[
+                "route",
+                "build",
+                &engine.provider,
+                &engine.model,
+                "--seconds",
+                "60",
+                "--tokens",
+                "50000",
+                "--output",
+                "4096",
+            ])?;
+        } else {
+            self.app(&["route", "build", &engine.provider, &engine.model])?;
+        }
         for role in ["critic", "reviewer"] {
             self.app(&["route", role, "rules"])?;
         }
@@ -546,20 +601,27 @@ impl Session {
             0,
             "Issuing the one-use project ticket with zero model calls",
         )?;
-        let receipt = self.project(&[
+        let plan = self.path("plan");
+        let direction = self.path("direction.txt");
+        let job = self.path("handoff");
+        let mut args = vec![
             "prompt",
-            path(&self.path("plan"))?,
+            path(&plan)?,
             "--prompt-file",
-            path(&self.path("direction.txt"))?,
+            path(&direction)?,
             "--max-calls",
-            "0",
+            if engine.direct() { "1" } else { "0" },
             "--seconds",
             "120",
             "--max-changed-bytes",
             "196608",
             "--out",
-            path(&self.path("handoff"))?,
-        ])?;
+            path(&job)?,
+        ];
+        if engine.opencode {
+            args.push("--opencode");
+        }
+        let receipt = self.project(&args)?;
         new_file(&self.path("ticket.json"), receipt.to_string().as_bytes())?;
         self.load_packet(&receipt)?;
         if w.checkpoint().is_err() {
@@ -572,6 +634,7 @@ impl Session {
         check(
             self.routes["build"]["provider"] == self.scope.engine.provider
                 && self.routes["build"]["model"] == self.scope.engine.model
+                && self.routes["build"]["port"].is_null()
                 && self.routes["critic"]["provider"] == "rules"
                 && self.routes["reviewer"]["provider"] == "rules",
             MISMATCH,
@@ -590,14 +653,14 @@ impl Session {
         check(
             receipt["schema"] == "kryzz.project-prompt/v1"
                 && receipt["calls"] == 0
-                && receipt["send_only"] == "request.json"
+                && (self.scope.engine.direct() || receipt["send_only"] == "request.json")
                 && receipt["request_sha256"] == digest(&self.packet)
                 && receipt["public_sha256"] == json_hash(public.clone())
                 && receipt["route"] == self.routes["build"]
                 && receipt["used"] == json!([])
                 && receipt["references"] == json!([])
                 && receipt["budget"]
-                    == json!({"scope_sha256":self.opened["scope_sha256"],"max_calls":0,"seconds":120,"max_changed_bytes":196608,
+                    == json!({"scope_sha256":self.opened["scope_sha256"],"max_calls":u8::from(self.scope.engine.direct()),"seconds":120,"max_changed_bytes":196608,
               "prompt_sha256":digest(&self.scope.prompt),"routes_sha256":json_hash(self.routes.clone())})
                 && public["schema"] == "kryzz.exchange/v2"
                 && public["ticket"] == self.ticket
@@ -609,9 +672,27 @@ impl Session {
                 && public["advice"] == json!([])
                 && public["project_notes"] == json!([]),
             MISMATCH,
-        )
+        )?;
+        if self.scope.engine.direct() {
+            self.load_transport(receipt, &public)?;
+        } else {
+            check(
+                receipt.get("direct").is_none()
+                    && self.scope.engine.opencode
+                        == (receipt["interactive"]["mode"] == "user_operated")
+                    && (!self.scope.engine.opencode
+                        || (receipt["interactive"]["automated"] == false
+                            && receipt["interactive"]["command"] == "opencode")),
+                MISMATCH,
+            )?;
+        }
+        Ok(())
     }
     fn validate_answer(&mut self, text: &str) -> Res<()> {
+        check(
+            !Route::parse(&self.scope.engine.provider)?.direct(),
+            "Manual imports require an operator ticket.",
+        )?;
         check(!self.ticket.is_empty(), "Issue a manual request first.")?;
         self.unchanged()?;
         let reply = owner::reply(text)?;
@@ -644,6 +725,9 @@ impl Session {
         Ok(())
     }
     fn answer_path(&self) -> PathBuf {
+        if self.scope.engine.direct() {
+            return self.path("proposal/answer.json");
+        }
         self.path(&format!("answer-{}.json", &digest(&self.answer)[..18]))
     }
     fn bind(&mut self, image: &str, w: &mut Worker<'_>) -> Res<()> {
@@ -694,6 +778,9 @@ impl Session {
                     .is_some_and(|a| a.iter().any(|v| v == &self.ticket)),
             DRIFT,
         )?;
+        if self.scope.engine.direct() {
+            self.verify_proposal_bytes()?;
+        }
         let plan = self.path("plan");
         let answer = self.answer_path();
         let out = self.path("review");
@@ -743,7 +830,10 @@ impl Session {
         s.routes = s.app(&["routes"])?;
         s.validate_routes()?;
         s.unchanged()?;
-        s.load_packet(&record(&s.path("ticket.json"))?)?;
+        s.load_packet(&owner::metadata(&s.path("ticket.json"), 65536)?)?;
+        if s.scope.engine.direct() {
+            s.load_proposal_files(None)?;
+        }
         let report = record(&s.path("review/report.json"))?;
         s.runtime = s.app(&["status"])?["runtime"].clone();
         check(
@@ -875,11 +965,28 @@ impl Review {
                 && r["source"] == s.scope.source_hash()
                 && r["manifest"] == s.scope.owner_hash()
                 && r["status"] == if passed { "checked" } else { "failed" }
-                && r["backend"] == "manual"
+                && r["backend"]
+                    == if s.scope.engine.direct() {
+                        "direct"
+                    } else {
+                        "manual"
+                    }
                 && r["ticket"] == s.ticket
                 && r["candidate"] == s.candidate,
             MISMATCH,
         )?;
+        if s.scope.engine.direct() {
+            s.verify_proposal_bytes()?;
+            check(
+                s.proposed_diff == self.diff
+                    && s.proposal["diff_sha256"] == hash
+                    && s.proposal["candidate_sha256"] == r["candidate"]
+                    && r["provider"] == s.scope.engine.provider
+                    && r["model"] == s.scope.engine.model
+                    && r["calls"] == 1,
+                MISMATCH,
+            )?;
+        }
         let checks = r["checks"].as_object().ok_or(MISMATCH)?;
         let owner_checks = s.scope.owner["checks"].as_array().ok_or(MISMATCH)?;
         check(
@@ -1032,12 +1139,59 @@ mod tests {
             engine: Engine {
                 binding,
                 provider: "manual".into(),
+                opencode: false,
                 model: "operator".into(),
             },
             prompt: "Fix the seats calculation within the allowed files.".into(),
         };
         (dir, selection)
     }
+    #[test]
+    fn direct_review_cannot_be_reused_or_armed_after_changed_scope() {
+        let (dir, mut scope) = setup();
+        scope.engine.provider = "openrouter".into();
+        scope.engine.model = "vendor/version".into();
+        let mut session = Session::empty(scope, dir.path().to_owned());
+        session.ticket = "job-000123abcd".into();
+        session.packet = "public test data".into();
+        session.routes = json!({"build":{"provider":"openrouter","model":"vendor/version"},
+            "critic":{"provider":"rules"},"reviewer":{"provider":"rules"}});
+        let dispatch = || Dispatch::review(&session).unwrap();
+        let mut a = dispatch();
+        assert!(a.confirm().is_err());
+        a.understood = true;
+        let err = run(Action::Send(Box::new(a))).unwrap_err();
+        assert!(err.contains("explicit approval"));
+        for edit in 0..11 {
+            let mut a = dispatch();
+            let s = &mut a.session;
+            match edit {
+                0 => s.scope.prompt.push('x'),
+                1 => s.scope.engine.provider = "deepseek".to_owned(),
+                2 => s.scope.engine.model.push('x'),
+                3 => s.scope.files.get_mut("capacity.js").unwrap().push(' '),
+                4 => s.scope.owner["editable"] = json!([]),
+                5 => s.routes["build"]["output"] = json!(300),
+                6 => s.ticket.push('x'),
+                7 => s.packet.push(' '),
+                8 => s.dir.push("other"),
+                9 => s.scope.engine.opencode = true,
+                _ => s.scope.engine.binding.sha256 = "f".repeat(64),
+            }
+            a.understood = true;
+            assert_eq!(a.confirm().unwrap_err(), DRIFT);
+        }
+        let mut a = dispatch();
+        a.understood = true;
+        a.confirm().unwrap();
+        assert!(a.confirm().is_err());
+        a.session.scope.prompt.push('x');
+        assert_eq!(run(Action::Send(Box::new(a))).unwrap_err(), DRIFT);
+        let mut manual = session;
+        manual.scope.engine.provider = "manual".into();
+        assert!(Dispatch::review(&manual).is_err());
+    }
+
     fn run(a: Action) -> Res<ResultPage> {
         Worker {
             cancel: Arc::default(),
@@ -1163,7 +1317,7 @@ mod tests {
         assert_eq!(s.simple(&["status"]).unwrap()["stopped"], true);
     }
     #[test]
-    #[ignore = "requires official 0.4.0-rust.3 CLI"]
+    #[ignore = "requires official 0.4.0-rust.4 CLI"]
     fn malformed_replies_and_drift_are_blocked_before_grading() {
         let (_dir, scope) = setup();
         let s = frozen(scope.clone());
@@ -1199,6 +1353,66 @@ mod tests {
             .build_command(&["native", "run", "--allow-spend"])
             .is_err());
         assert!(!s.path("review").exists());
+    }
+
+    #[test]
+    #[ignore = "Requires reviewed native Linux CLI. No network."]
+    fn real_provider_catalog_approved_request_bytes_and_withdrawal() {
+        for (provider, model) in [
+            ("openrouter", "openai/gpt-4.1-mini-2025-04-14"),
+            ("openai", "gpt-4.1-mini-2025-04-14"),
+            ("deepseek", "deepseek-v4-flash"),
+        ] {
+            let (_dir, mut selection) = setup();
+            selection.engine.provider = provider.into();
+            selection.engine.model = model.into();
+            let mut s = frozen(selection);
+            assert_eq!(s.authorization["max_calls"], 1);
+            assert_eq!(
+                s.authorization["first_request_sha256"],
+                digest(&s.transport)
+            );
+            let args = s.send_args().unwrap();
+            assert_eq!(args[7], "send");
+            assert_eq!(args[11], s.authorization["approval_sha256"]);
+            assert!(args.iter().any(|x| x == "--allow-share"));
+            assert!(args.iter().any(|x| x == "--allow-spend"));
+            assert!(args.iter().any(|x| x == "--allow-live"));
+            assert!(s.terminal_preview().unwrap().contains(&args[11]));
+            let mut quoted = s.clone();
+            quoted.dir.push("O'Connor & Co");
+            let preview = quoted.terminal_preview().unwrap();
+            assert!(preview.starts_with('['));
+            assert_eq!(
+                owner::parse(&preview).unwrap(),
+                json!(quoted.send_args().unwrap())
+            );
+            assert!(s.build_command(&["project", "send"]).is_err());
+            assert!(s.validate_answer("{}").is_err());
+            let mut d = Dispatch::review(&s).unwrap();
+            d.understood = true;
+            d.confirm().unwrap();
+            // Detect an altered body before the sending process can receive a key.
+            fs::write(s.path("handoff/transport.json"), "{}").unwrap();
+            assert_eq!(run(Action::Send(Box::new(d))).unwrap_err(), MISMATCH);
+            assert!(matches!(
+                run(Action::Withdraw(s)).unwrap(),
+                ResultPage::Withdrawn(_)
+            ));
+        }
+    }
+
+    #[test]
+    #[ignore = "Requires reviewed native Linux CLI. Zero-call OpenCode transfer."]
+    fn opencode_is_a_user_initiated_transfer() {
+        let (_dir, mut selection) = setup();
+        selection.engine.opencode = true;
+        let s = frozen(selection);
+        let ticket = record(&s.path("ticket.json")).unwrap();
+        assert_eq!(ticket["interactive"]["automated"], false);
+        assert_eq!(ticket["calls"], 0);
+        assert!(Dispatch::review(&s).is_err());
+        run(Action::Withdraw(s)).unwrap();
     }
 
     #[test]
