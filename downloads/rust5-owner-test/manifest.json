@@ -1,0 +1,36 @@
+{
+  "version": "0.4.0-rust.5",
+  "type": "owner-test-only",
+  "unsigned": true,
+  "windows_native_tested": false,
+  "not_installer": true,
+  "filename": "Kryzz-Codex-rust5-x64.zip",
+  "size": 9716918,
+  "sha256": "5daaa1314811376e5bb22c3a933d2da362bbdc76ec39112a617391f55847de2c",
+  "parts": [
+    {
+      "name": "part-01.bin",
+      "size": 3000000,
+      "sha256": "dd983ae057149d6ed74589844518d1a6f1ed9a42422d3e956740cf79130c5eba",
+      "blob": "bfed8fde3c96adc2f34f24b6e800b4c97b5d8a34"
+    },
+    {
+      "name": "part-02.bin",
+      "size": 3000000,
+      "sha256": "06059e863383b251dec7e32bff2b19d0af50c13483bfdf0935aa52fcb6d6e6e2",
+      "blob": "5fbee638f12da5734d675787bf3c4de0e458aa5a"
+    },
+    {
+      "name": "part-03.bin",
+      "size": 3000000,
+      "sha256": "01badfae24db9dd3cc86f51e6693458df77eee31cd7ff0662efdc043f4f57515",
+      "blob": "eea88c8b18abac22b73b01bc8cdb7604eb75dc09"
+    },
+    {
+      "name": "part-04.bin",
+      "size": 716918,
+      "sha256": "02ce9f58384a61090e52128231108656d9fc3424b10b24e44f8a97d4bb331e8f",
+      "blob": "9fad27fd0f6eb9ed4d816af728c91de00c21fc53"
+    }
+  ]
+}
