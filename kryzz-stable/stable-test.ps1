@@ -132,3 +132,4 @@ if($active -ne [IO.File]::ReadAllText("$stable\active") -or $reg.GetValue('Path'
 foreach($f in $markers){if((Get-FileHash -LiteralPath $f).Hash -ne $hashes[$f]){throw "Changed $f"}}
 $reg.Dispose()
 Write-Host 'Verified original 0.3 launcher, real v1.0 proof, stable activation twice, fresh CMD and working-folder rejection.'
+exit 0
