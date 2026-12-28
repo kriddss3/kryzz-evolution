@@ -208,7 +208,10 @@ impl Catalog {
                 && (via.is_empty()
                     || roles.is_empty()
                     || via.iter().any(|v| {
-                        !matches!(v.as_str(), "api" | "cli" | "opencode" | "manual" | "rules")
+                        !matches!(
+                            v.as_str(),
+                            "api" | "cli" | "opencode" | "manual" | "rules" | "native"
+                        )
                     })
                     || !via.iter().any(|v| v != "opencode"))
             {

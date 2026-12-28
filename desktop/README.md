@@ -1,12 +1,21 @@
 # Kryzz Evolution Desktop
 
-This native Rust workbench runs the Kryzz CLI on a bundled, synthetic retry-policy task. Start with **Run offline**. When the baseline misses its boundary cases, Kryzz proposes a lesson and evaluates it against paired tasks. Open **Review** to inspect the evidence. Only **Approve & replay** activates the rule. The app keeps the patch in the project receipt and leaves the source tree untouched.
+The Rust desktop now opens a real browser-app project. Read the [project guide](PROJECTS.md) for a two-file walkthrough, the [verification record](PROJECT_TESTING.md) for measured results and limits, and [private pairing](project-package/README.md) for the matching Rust CLI. This source preview targets `0.4.0-rust.3`. **Manual handoff works. Live coding and paid search are unavailable.** There is no new end-user installer.
 
-## Rust CLI source preview
+Choose a trusted source directory, inspect files, define private checks and write a task. Confirm exactly which files to freeze, then copy the request and import an operator's reply. A local Docker verifier checks the reply before you decide whether to export the reviewed files or patch. Rollback creates a fresh copy. Legacy SQLite projects stay under `.kryzz-evolution` and native projects use `.kryzz-native`.
 
-Use [the pairing instructions](NATIVE_BRIDGE.md) to run the GUI with the verified `0.3.0-rust.1` executable. **Settings → Project runtime** switches between the Rust preview and the legacy Python CLI. The Rust path launches the native executable directly and reads approved task lessons from the same CLI. The built-in retry fixture runs entirely offline.
+## Build the project workspace
 
-See [verification](NATIVE_TESTING.md), [learned history](NATIVE_LESSONS.md) and [native engine events](NATIVE_EVENTS.md). The [separate native Windows installer](rust-package/README.md) is release-gated. There is no approved four-binary distribution yet. Keep the existing Windows distribution in place.
+Place `desktop/` next to the matching `skills-core/`. In `desktop/`, use a Rust toolchain meeting the manifest requirement.
+
+```sh
+cargo build --locked --release
+cargo test --locked
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+```
+
+For an independently verified development CLI, launch the binary with `--rust-cli ABSOLUTE_PATH --rust-sha256 VERIFIED_DIGEST`. A matched staged pair also supports direct launch. Project work requires no Python. See [testing](PROJECT_TESTING.md) for integration-test prerequisites.
 
 ## Skills source preview
 
@@ -14,7 +23,13 @@ This branch also requires the adjacent [Rust skills crate](../skills-core/README
 
 The existing release and installer instructions below refer to the v0.3 distribution. Do not package this preview with an old wheel or reuse its dependency notices. See the [integration contract](../docs/SKILL_HOOKS.md) and [new checks](../docs/SKILLS_TESTING.md) before coordinating a release.
 
-## Windows x64
+## Earlier preview and offline exercise
+
+Open **Offline demo** or launch with `--demo` for the synthetic retry-policy task. Start with **Run offline**. Review the paired evaluation before approving a proposal. For the earlier Rust preview, add `--demo` to commands in [the old bridge guide](NATIVE_BRIDGE.md). For a separate legacy source test, use `--demo --core legacy --harness TRUSTED_ROOT`.
+
+The previous [test record](NATIVE_TESTING.md), [learned history](NATIVE_LESSONS.md), [event adapter](NATIVE_EVENTS.md) and [four-binary installer concept](rust-package/README.md) describe earlier or separately gated work. The remaining distribution and demo sections document v0.3. Keep that installation intact. Do not feed the new executable into the legacy packager.
+
+## Existing v0.3 Windows x64 release
 
 Use a verified joint ZIP. From its extracted folder in CMD, the single install command is
 
@@ -28,7 +43,7 @@ Open a **new CMD** and check that `where kryzz` lists `%LOCALAPPDATA%\KryzzEvolu
 
 Close the app before an update. Use the installer from the next verified bundle to update. Use `kryzz-setup.exe uninstall` from the verified extracted package to remove the program and its installer-owned PATH entry. Project data stays in your profile. See [Windows distribution](windows/README.md) for portable use, rollback, release inputs and the required Windows checks. There is no automatic release download or background updater.
 
-## Linux x64
+## Existing v0.3 Linux x64 release
 
 Verify the archive digest and extract into a private directory. The packaged program uses the wheel contents under `core/` and `/usr/bin/python3` with SQLite, Python 3.11 or newer. This Linux build needs glibc 2.39 or newer, OpenGL, and X11 or Wayland. From the extracted `KryzzEvolution` directory run
 
@@ -41,7 +56,7 @@ sha256sum -c MANIFEST.sha256
 
 The launcher uses a minimal desktop session environment. For the default location, the CLI looks for `~/.local/share/KryzzEvolution/bin/kryzz-desktop`. The direct executable also accepts `--compact`, `--wide` and `--reduced-motion`.
 
-## Using the workbench
+## Using the offline exercise
 
 - **Projects** opens or creates an isolated desktop project. Choose a new ID for a fresh experiment. A project uses one pinned suite and one lesson proposal. Switching the selected project never changes an import path.
 - **Sessions** shows the fixture, CLI run ID, measured check counts, time and verified diff. Green rows are additions and purple rows are removals. Select a row header to collapse the file or expand the lesson.
@@ -62,15 +77,15 @@ The v0.2 and v0.3 CLI interfaces provide no live child-agent tree. The **Demo** 
 
 The graph reconciler in `src/graph.rs` accepts snapshots of stable child IDs, parent stages and typed states. Future engine adapters should use authoritative agent lifecycle events. There is no inference from provider counts, roles, budgets or check records.
 
-## Storage and trust
+## Legacy exercise storage
 
 Desktop state lives under `~/.kryzz-desktop/project-<id>` by default. A direct launch can set an absolute private `KRYZZ_DESKTOP_HOME` outside the trusted checkout. The official CLI launcher strips customization and credential variables. Use separate private locations for experiments and never put project files under the installed program. Do not paste credentials into a model field or task.
 
 The bridge passes explicit argument arrays, clears the child environment except for basic operating-system and temporary-directory variables, limits output and execution time, and validates CLI documents, suite pins and patch hashes. The backend remains a trusted dependency. The fixed Python fixture is evaluated by the CLI's bounded checker. The desktop provides no shell, repository editor, arbitrary task execution, production agent orchestration or paid generation. Use the separate CLI for workflows beyond the offline fixture. No account or provider status is inferred from a stored role.
 
-## Development
+## Reproducing the v0.3 build from its own tag
 
-Place `desktop/` beside `kryzz/` in the reviewed public source tree. Preserve the repository's original LICENSE. From `desktop/`, use Rust 1.91.1 and a trusted Python 3.11+ interpreter with SQLite.
+Check out the original release sources first. Place `desktop/` beside `kryzz/` in the reviewed public source tree. Preserve the repository's original LICENSE. From `desktop/`, use Rust 1.91.1 and a trusted Python 3.11+ interpreter with SQLite.
 
 ```sh
 cargo build --release --locked

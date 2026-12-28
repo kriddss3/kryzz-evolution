@@ -678,7 +678,7 @@ impl Cli {
         }
         // v0.3 publishes a static directory. This command never probes a
         // model, reads a key or invokes the configured engine.
-        if version.starts_with("0.3.") {
+        if version.starts_with("0.3.") || version == crate::job::RUST_RELEASE {
             if let Ok(doc) = self.json(&["providers"]) {
                 if doc["count"].is_u64() {
                     return Catalog::discover(&doc);
@@ -691,9 +691,9 @@ impl Cli {
     fn version(&self) -> Result<String> {
         let version = self.text(&["--version"])?.trim().to_owned();
         if self.is_native() {
-            if version != crate::runtime::RUST_VERSION {
+            if version != crate::runtime::RUST_VERSION && version != crate::job::RUST_RELEASE {
                 return Err(
-                    "Unsupported Rust CLI version. Use the reviewed 0.3.0-rust.1 pair.".into(),
+                    "Unsupported Rust CLI version. Use a reviewed Rust demo pairing.".into(),
                 );
             }
         } else if !version.starts_with("0.2.") && !version.starts_with("0.3.") {

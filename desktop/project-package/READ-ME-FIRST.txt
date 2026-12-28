@@ -1,0 +1,31 @@
+Kryzz Evolution 0.4.0-rust.3
+PRIVATE INTEGRATION CHECK ONLY
+
+Keep the working v0.3 installation and PATH intact. No update or installer
+is included. Windows files are unsigned cross-builds. Their execution on
+Windows, Docker Desktop grading and update behavior are unverified.
+
+The matched Rust CLI and desktop support a manual browser-app handoff.
+Live coding, provider requests, automatic fallbacks and paid search are
+unavailable. No OpenCode image, Docker engine or provider credentials are
+bundled. Verification requires an already trusted Linux Docker image with
+Node 24 at /usr/local/bin/node and /usr/bin/prlimit. On Windows the core
+looks for Docker Desktop in its standard Program Files location.
+
+Test in a new private directory outside any installation, using fresh
+native state and a disposable project. Keep the independent inventory hash
+and the reviewed source alongside the test record. Follow the source
+desktop/project-package/README.md and desktop/PROJECTS.md. On Windows,
+use the reviewed smoke.ps1 from the source tree for read-only checks before
+an explicit test launch. A successful launch check does not prove a window
+appeared. No PATH, profile, registry or installer changes are required.
+
+Project state defaults to .kryzz-native, separate from .kryzz-evolution.
+There is no SQLite migration. Keep all personal data out of these tests.
+
+The project Apache-2.0 license and third-party notices are included under
+core, desktop and skills. Read both notice inventories together. The CLI
+inventory also covers shared Rust dependencies and the adapted skill texts.
+The older desktop notice mentions separate installer tools and CPython.
+No such tools or Python runtime are included in this pair.
+

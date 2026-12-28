@@ -372,6 +372,7 @@ pub fn logo(ui: &Ui, r: Rect, small: bool) {
 
 #[derive(Default)]
 pub struct Signal {
+    pub project: bool,
     pub stages: [Status; 3],
     pub graph: Graph,
     pub active: Option<Phase>,
@@ -578,11 +579,19 @@ impl Signal {
         let mut clicked = None;
         for (i, center) in pts.iter().enumerate() {
             let label = format!("0{}", i + 1);
-            let desc = [
-                "Inspect build checks",
-                "Inspect critique",
-                "Inspect deterministic verifier",
-            ][i];
+            let desc = if self.project {
+                [
+                    "Inspect builder",
+                    "Inspect independent checks",
+                    "Inspect export",
+                ][i]
+            } else {
+                [
+                    "Inspect build checks",
+                    "Inspect critique",
+                    "Inspect deterministic verifier",
+                ][i]
+            };
             let node = Hex {
                 center: *center,
                 rad: layout.stages[i].radius * unit,

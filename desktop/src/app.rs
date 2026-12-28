@@ -103,6 +103,10 @@ fn follow_engine(
 }
 
 pub struct Workbench {
+    studio: crate::studio::Studio,
+    demo: bool,
+    captures: Option<PathBuf>,
+    shot_number: usize,
     pub cli: Cli,
     pub cores: crate::runtime::Cores,
     pub data: Snapshot,
@@ -140,15 +144,26 @@ pub struct Workbench {
 impl Workbench {
     pub(super) fn new(o: Options, ctx: &Context) -> Self {
         let (tx, rx) = mpsc::channel();
-        let load = o.project.is_some();
+        let load = o.demo && o.project.is_some();
+        let studio = crate::studio::Studio::new(&o);
         let cores = crate::runtime::Cores::from_options(&o);
         let cli = cores.select(
             cores.primary,
-            o.project.unwrap_or_else(|| "retry-lab".into()),
+            if o.demo {
+                o.project.unwrap_or_else(|| "retry-lab".into())
+            } else if o.project.as_deref() == Some("retry-lab") {
+                "retry-demo".into()
+            } else {
+                "retry-lab".into()
+            },
         );
         let mut app = Self {
-            projects: cli.projects(),
-            branch: cli.branch(),
+            studio,
+            demo: o.demo,
+            captures: o.captures,
+            shot_number: 0,
+            projects: if o.demo { cli.projects() } else { Vec::new() },
+            branch: if o.demo { cli.branch() } else { None },
             library: crate::skill_ui::LibraryView::new(&cli),
             cores,
             cli,
@@ -189,7 +204,7 @@ impl Workbench {
         if load {
             app.launch(Action::Load, ctx)
         }
-        if o.skills {
+        if o.skills && o.demo {
             app.visit(Page::Skills);
         }
         app
@@ -533,10 +548,17 @@ impl Workbench {
     }
 
     fn shortcuts(&mut self, ctx: &Context) {
+        if self.captures.is_some() && ctx.input(|i| i.key_pressed(Key::F10)) {
+            self.shot_number += 1;
+            self.capture = self
+                .captures
+                .as_ref()
+                .map(|p| p.join(format!("capture-{:02}.png", self.shot_number)));
+        }
         if self.capture.is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F10)) {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(UserData::default()));
         }
-        if self.dialog.is_some() || self.library.modal_open() {
+        if !self.demo || self.dialog.is_some() || self.library.modal_open() {
             return;
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
@@ -611,8 +633,45 @@ impl eframe::App for Workbench {
         ctx.style_mut(|s| s.animation_time = if self.reduced { 0. } else { 0.10 });
         CentralPanel::default()
             .frame(Frame::NONE.fill(Color32::BLACK))
-            .show(ctx, |ui| self.workspace(ui));
-        self.modal(ctx);
+            .show(ctx, |ui| {
+                if self.demo {
+                    let r = ui.max_rect();
+                    let header = crate::paint::rect(r.left(), r.top(), r.width(), 34.);
+                    crate::paint::left(
+                        ui,
+                        header.shrink2(vec2(14., 0.)),
+                        "OFFLINE DEMO   /   RETRY POLICY",
+                        13.,
+                        crate::paint::SUB,
+                    );
+                    if crate::paint::button(
+                        ui,
+                        crate::paint::rect(r.right() - 172., r.top() + 3., 164., 28.),
+                        "leave-demo",
+                        "Back to project",
+                        self.idle() && !self.library.working(),
+                        false,
+                    ) {
+                        self.demo = false;
+                    }
+                    crate::paint::rule(ui, r.left(), r.right(), header.bottom());
+                    let mut main = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(
+                        pos2(r.left(), header.bottom() + 1.),
+                        r.max,
+                    )));
+                    self.workspace(&mut main);
+                } else {
+                    self.demo = self.studio.ui(ui, &mut self.reduced);
+                    if self.demo {
+                        self.projects = self.cli.projects();
+                        self.branch = self.cli.branch();
+                        self.library.offer = false;
+                    }
+                }
+            });
+        if self.demo {
+            self.modal(ctx)
+        }
     }
 }
 

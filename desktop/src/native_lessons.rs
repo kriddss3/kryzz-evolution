@@ -28,7 +28,7 @@ fn hex(id: &str, length: usize) -> bool {
 
 // The native engine hashes compact sorted JSON with non-ASCII characters
 // escaped as UTF-16. These hashes bind the displayed candidate and evidence.
-fn digest(mut value: Value) -> String {
+pub(crate) fn digest(mut value: Value) -> String {
     use std::fmt::Write;
     value.sort_all_objects();
     let mut text = String::new();

@@ -4,16 +4,22 @@
 mod app;
 mod bridge;
 mod catalog;
+mod companion;
 mod diff;
 mod graph;
+mod job;
 mod native_events;
 mod native_lessons;
 #[cfg(test)]
 mod native_tests;
+mod owner;
 mod paint;
+mod paired;
 mod panels;
 mod runtime;
 mod skill_ui;
+mod studio;
+mod work_plan;
 mod workspace;
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, TextStyle};
@@ -28,6 +34,15 @@ struct Options {
     rust_home: Option<PathBuf>,
     project: Option<String>,
     skills: bool,
+    demo: bool,
+    folder: Option<PathBuf>,
+    owner: Option<PathBuf>,
+    grader: Option<String>,
+    engine: Option<PathBuf>,
+    engine_sha256: Option<String>,
+    engine_image: Option<String>,
+    worker_sha256: Option<String>,
+    captures: Option<PathBuf>,
     compact: bool,
     wide: bool,
     reduced: bool,
@@ -80,6 +95,56 @@ fn options() -> Result<Options, String> {
                 o.project = Some(id);
             }
             Some("--skills") => o.skills = true,
+            Some("--demo") => o.demo = true,
+            Some("--folder") if o.folder.is_none() => {
+                o.folder = Some(args.next().ok_or("Missing source folder.")?.into())
+            }
+            Some("--owner") if o.owner.is_none() => {
+                o.owner = Some(args.next().ok_or("Missing owner manifest.")?.into())
+            }
+            Some("--engine") if o.engine.is_none() => {
+                o.engine = Some(args.next().ok_or("Missing native engine.")?.into())
+            }
+            Some("--engine-sha256") if o.engine_sha256.is_none() => {
+                o.engine_sha256 = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("Missing engine pin.")?,
+                )
+            }
+            Some("--worker-sha256") if o.worker_sha256.is_none() => {
+                o.worker_sha256 = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("Missing worker pin.")?,
+                )
+            }
+            Some("--engine-image") if o.engine_image.is_none() => {
+                o.engine_image = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("Missing engine image ID.")?,
+                )
+            }
+            Some("--grader") if o.grader.is_none() => {
+                o.grader = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("Missing grading image.")?,
+                )
+            }
+            Some("--capture-dir") if o.captures.is_none() => {
+                let p = PathBuf::from(args.next().ok_or("Missing private capture directory.")?);
+                owner::directory(&p)?;
+                if std::fs::read_dir(&p)
+                    .map_err(|_| "Use a new, empty capture folder.")?
+                    .next()
+                    .is_some()
+                {
+                    return Err("Use an empty capture folder.".into());
+                }
+                o.captures = Some(p);
+            }
             Some("--compact") => o.compact = true,
             Some("--wide") => o.wide = true,
             Some("--reduced-motion") => o.reduced = true,
@@ -90,8 +155,12 @@ fn options() -> Result<Options, String> {
                 }
                 o.capture = Some(p);
             }
+            Some("--version") => {
+                println!("{}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
             Some("--help") | Some("-h") => {
-                println!("kryzz-desktop [--core rust|legacy] [--rust-cli ABSOLUTE_PATH --rust-sha256 VERIFIED_DIGEST] [--rust-home DIRECTORY] [--harness TRUSTED_LEGACY_ROOT] [--project ID] [--skills] [--compact | --wide] [--reduced-motion] [--capture NEW.png]\nPress F10 to capture this window once when --capture is set.");
+                println!("kryzz-desktop [--folder DIR --owner OWNER.json] [--grader IMAGE] [--engine ABSOLUTE_PATH --engine-sha256 DIGEST --worker-sha256 DIGEST --engine-image ID] [--demo] [--capture-dir EMPTY_DIR] [--core rust|legacy] [--rust-cli ABSOLUTE_PATH --rust-sha256 VERIFIED_DIGEST] [--rust-home DIRECTORY] [--harness TRUSTED_LEGACY_ROOT] [--project ID] [--skills] [--compact | --wide] [--reduced-motion] [--capture NEW.png]\nPress F10 to capture this window once when --capture is set.");
                 std::process::exit(0);
             }
             _ => return Err("Unknown argument. Use --help.".into()),
@@ -99,6 +168,24 @@ fn options() -> Result<Options, String> {
     }
     if o.rust_cli.is_some() != o.rust_sha256.is_some() {
         return Err("Supply both --rust-cli and --rust-sha256.".into());
+    }
+    if o.capture.is_some() && o.captures.is_some() {
+        return Err("Choose one capture option.".into());
+    }
+    if o.engine.is_some() != o.engine_sha256.is_some() {
+        return Err("Supply both --engine and --engine-sha256.".into());
+    }
+    if o.core == Some(runtime::Core::Legacy) && !o.demo {
+        return Err("The legacy core is available with --demo. Project work uses Rust.".into());
+    }
+    if o.engine_sha256
+        .as_ref()
+        .is_some_and(|pin| pin != companion::ENGINE)
+        || o.worker_sha256
+            .as_ref()
+            .is_some_and(|pin| pin != companion::WORKER)
+    {
+        return Err("The engine and worker must match the CLI release.".into());
     }
     Ok(o)
 }
@@ -167,7 +254,8 @@ fn app_icon() -> egui::IconData {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let config = options()?;
+    let mut config = options()?;
+    paired::environment(&mut config)?;
     let size = if config.compact {
         [980., 700.]
     } else {

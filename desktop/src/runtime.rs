@@ -75,7 +75,7 @@ fn private_path(p: &Path) -> bool {
     }
     true
 }
-fn verify_file(path: &Path, pin: &str, executable: bool) -> Result<()> {
+pub(crate) fn verify_file(path: &Path, pin: &str, executable: bool) -> Result<()> {
     if !valid_digest(pin) || !private_path(path) {
         return Err(INVALID.into());
     }

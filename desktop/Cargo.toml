@@ -1,11 +1,11 @@
 [package]
 name = "kryzz-desktop"
-version = "0.3.0"
+version = "0.4.0-rust.3"
 edition = "2021"
 rust-version = "1.91"
 publish = false
 license = "Apache-2.0"
-description = "Native offline console for Kryzz Evolution"
+description = "Native project workspace for Kryzz Evolution"
 
 [dependencies]
 eframe = { version = "=0.32.3", default-features = false, features = ["accesskit", "default_fonts", "glow", "x11", "wayland"] }
@@ -21,3 +21,9 @@ debug = 0
 
 [profile.release]
 strip = true
+
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1.11"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process","system"] }

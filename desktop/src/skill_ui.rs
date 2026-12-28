@@ -28,6 +28,8 @@ pub struct LibraryView {
     pub offer: bool,
     source: Library,
     native: Option<Cli>,
+    pub project_mode: bool,
+    pub work_session: Option<crate::job::Session>,
     snapshot: Option<Arc<Snapshot>>,
     loading: bool,
     receiver: Option<mpsc::Receiver<kryzz_skills::Result<Snapshot>>>,
@@ -101,6 +103,8 @@ impl LibraryView {
         }
         Self {
             native: cli.is_native().then(|| cli.clone()),
+            project_mode: false,
+            work_session: None,
             offer: true,
             source,
             snapshot: None,
@@ -116,6 +120,13 @@ impl LibraryView {
             checking: false,
             select_pending: false,
         }
+    }
+    pub fn for_projects(home: PathBuf) -> Self {
+        let mut view = Self::new(&Cli::new(None, "workbench".into()));
+        view.source.project_home = PathBuf::new();
+        view.project_mode = true;
+        view.source.home = home;
+        view
     }
     pub fn visit(&mut self) {
         self.loading = true;
@@ -169,7 +180,7 @@ impl LibraryView {
             }
             Err(e) => {
                 // A failed refresh must never leave an older activation on screen.
-                if self.native.is_some() {
+                if self.native.is_some() || self.project_mode {
                     self.snapshot = None;
                 }
                 self.status = format!("Blocked  /  {e}");
@@ -192,10 +203,25 @@ impl LibraryView {
             "Reading the local library…"
         }
         .into();
+        let work = self.work_session.clone();
+        let project_mode = self.project_mode;
         let (source, ctx, native) = (self.source.clone(), ctx.clone(), self.native.clone());
         thread::spawn(move || {
             let result = source.execute(action).map(|mut doc| {
-                if let Some(cli) = native {
+                if project_mode {
+                    doc.items.retain(|r| r.scope != "learned");
+                    doc.learned_note =
+                        "Start a project session to read its approved lessons.".into();
+                    if let Some(s) = work {
+                        match s.learned() {
+                            Ok(rows) => {
+                                doc.learned_note.clear();
+                                doc.items.extend(rows);
+                            }
+                            Err(e) => doc.learned_note = format!("Rust lessons unavailable. {e}"),
+                        }
+                    }
+                } else if let Some(cli) = native {
                     doc.items.retain(|r| r.scope != "learned");
                     match cli.learned_records() {
                         Ok(rows) => {
@@ -502,7 +528,7 @@ impl LibraryView {
                     });
                     ui.label(if !self.query.is_empty(){"Try another title, source or keyword."}
                         else if self.tab==2&&!doc.learned_note.is_empty(){&doc.learned_note}
-                        else if self.tab==2{"The verifier and a human must approve a lesson before it appears here. Run the offline fixture or inspect Knowledge."}
+                        else if self.tab==2{"The verifier and a human must approve a lesson before it appears here. Inspect the project evidence in Knowledge."}
                         else{"Write a checklist with New skill or import a local JSON or SKILL.md file. Review the text before approving it. Personal additions start disabled."});
                     if self.tab == 2 && ui.button("Open knowledge").clicked() {
                         to = Some(Page::Knowledge);
