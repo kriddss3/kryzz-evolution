@@ -122,6 +122,7 @@ pub fn project_catalog(args: &Filter) -> Result<Value> {
         let id = row["id"].as_str().unwrap();
         row["project_build"] = json!(match id {
             "manual" | "alibaba" => "manual",
+            "codex" => "codex_interactive",
             "native" => "blocked_native",
             _ if crate::direct::service(id).is_some() => "direct_api",
             _ => "unavailable",

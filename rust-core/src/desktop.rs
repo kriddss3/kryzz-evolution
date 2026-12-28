@@ -59,7 +59,7 @@ fn trusted(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn image(path: &Path) -> Result<File> {
+pub(crate) fn image(path: &Path) -> Result<File> {
     trusted(path)?;
     ensure!(
         path.symlink_metadata()?.is_file(),
@@ -85,7 +85,7 @@ fn image(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn verify(mut file: &File, expected: &str) -> Result<()> {
+pub(crate) fn verify(mut file: &File, expected: &str) -> Result<()> {
     let mut header = [0; 4];
     file.read_exact(&mut header)?;
     // Reject scripts even when the manifest matches their bytes.
@@ -150,7 +150,7 @@ fn workdir(base: &Path, project: &str) -> Result<PathBuf> {
     Ok(wd)
 }
 
-fn private(wd: &Path) -> Result<()> {
+pub(crate) fn private(wd: &Path) -> Result<()> {
     trusted(wd)?;
     ensure!(wd.is_dir(), "Choose a private working directory.");
     #[cfg(unix)]
@@ -165,7 +165,7 @@ fn private(wd: &Path) -> Result<()> {
     Ok(())
 }
 
-fn isolated(target: &Path, _image: &File, wd: &Path) -> Command {
+pub(crate) fn isolated(target: &Path, _image: &File, wd: &Path) -> Command {
     #[cfg(target_os = "linux")]
     let mut command = {
         use std::{os::fd::AsRawFd, os::unix::process::CommandExt};

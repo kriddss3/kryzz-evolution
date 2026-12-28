@@ -96,7 +96,8 @@ pub fn capabilities() -> Value {
         "platform":{"os":std::env::consts::OS,"arch":std::env::consts::ARCH},
         "contracts":{"project":SCHEMA,"owner":"kryzz.app/v2","exchange":"kryzz.exchange/v2",
             "events":"kryzz.events/v1","desktop_pair":"kryzz.desktop-pair/v1"},
-        "features":{"desktop_launch":true,"library":true,"skill_drop_in":true,
+        "codex":crate::codex::capabilities(),
+        "features":{"codex_interactive":true,"codex_automated":false,"desktop_launch":true,"library":true,"skill_drop_in":true,
             "project_open":true,"manual_handoff":true,"app_docker_grading":true,
             "direct_api":true,"opencode_handoff":true,
             "reviewed_export":true,"rollback":true,"learning_gate":true,
@@ -105,7 +106,7 @@ pub fn capabilities() -> Value {
         "direct":direct::capabilities(),
         "requirements":{"desktop_launch":"verified_sibling_pair",
             "app_docker_grading":"pinned_local_docker_image",
-            "build_routes":["manual","alibaba","openrouter","deepseek","openai"],"critic":"rules","reviewer":"rules"},
+            "build_routes":["manual","alibaba","openrouter","deepseek","openai","codex"],"critic":"rules","reviewer":"rules"},
         "limits":{"calls":2,"grade_seconds":180,"selected_files":32,"editable_files":12,
             "file_bytes":49152,"source_bytes":MAX_BYTES,"prompt_bytes":1600,
             "suffixes":[".js",".mjs",".html",".css",".json"]},
@@ -196,7 +197,16 @@ fn manual_routes(p: &Project) -> Result<Value> {
 pub(crate) fn verify(p: &Project, plan: &Plan, ticket: &Value) -> Result<(u64, usize)> {
     let r = &ticket["project_prompt"];
     let scope = bound(p, plan)?;
-    let routes = if ticket["backend"] == "direct" {
+    let routes = if ticket["backend"] == "codex" {
+        let routes = crate::codex::routes(p)?;
+        ensure!(
+            ticket["build_route"] == routes["build"]
+                && r["max_calls"] == 0
+                && ticket["calls_reserved"] == 0,
+            "Codex route changed."
+        );
+        routes
+    } else if ticket["backend"] == "direct" {
         let routes = direct::routes(p)?;
         ensure!(
             ticket["build_route"] == routes["build"]
@@ -236,6 +246,49 @@ pub(crate) struct Brief {
     pub message: String,
     pub limits: Value,
     pub advice: Vec<Value>,
+}
+
+pub(crate) fn selected_input(
+    p: &Project,
+    frozen: &Plan,
+    message: &Option<String>,
+    prompt_file: &Option<PathBuf>,
+    skill: &[String],
+) -> Result<(String, Vec<String>, Vec<Value>)> {
+    let message = match (message, prompt_file) {
+        (Some(s), None) => s.clone(),
+        (None, Some(path)) => String::from_utf8(read(&snapshot::local(path)?, 1602)?)?,
+        _ => anyhow::bail!("Choose one message or prompt file."),
+    };
+    let message = message
+        .strip_suffix("\r\n")
+        .or_else(|| message.strip_suffix('\n'))
+        .unwrap_or(&message)
+        .to_owned();
+    snapshot::safe_text(&message, 1600)?;
+    clean(&message, 1600, true)?;
+    let mut refs = vec![];
+    let mut learned = HashSet::new();
+    let active = apps::active(p)?;
+    let mut selected = json!({});
+    for key in skill {
+        if let Some(k) = key.strip_prefix("learned/app/") {
+            slug(k)?;
+            ensure!(
+                learned.insert(k) && active[k].is_object(),
+                "Choose each active app skill once."
+            );
+            selected[k] = active[k].clone();
+        } else {
+            refs.push(key.clone());
+        }
+    }
+    let advice = apps::pick(&selected, &frozen.owner.tags)?;
+    ensure!(
+        advice.len() == learned.len(),
+        "Select only matching app skills within the advice budget."
+    );
+    Ok((message, refs, advice))
 }
 
 pub fn dispatch(p: &mut Project, action: &Action) -> Result<Value> {
@@ -303,39 +356,7 @@ pub fn dispatch(p: &mut Project, action: &Action) -> Result<Value> {
             );
             let frozen = Plan::load_work(p, plan)?;
             let scope = bound(p, &frozen)?;
-            let message = match (message, prompt_file) {
-                (Some(s), None) => s.clone(),
-                (None, Some(path)) => String::from_utf8(read(&snapshot::local(path)?, 1602)?)?,
-                _ => anyhow::bail!("Choose one message or prompt file."),
-            };
-            let message = message
-                .strip_suffix("\r\n")
-                .or_else(|| message.strip_suffix('\n'))
-                .unwrap_or(&message)
-                .to_owned();
-            snapshot::safe_text(&message, 1600)?;
-            clean(&message, 1600, true)?;
-            let mut refs = vec![];
-            let mut learned = HashSet::new();
-            let active = apps::active(p)?;
-            let mut selected = json!({});
-            for key in skill {
-                if let Some(k) = key.strip_prefix("learned/app/") {
-                    slug(k)?;
-                    ensure!(
-                        learned.insert(k) && active[k].is_object(),
-                        "Choose each active app skill once."
-                    );
-                    selected[k] = active[k].clone();
-                } else {
-                    refs.push(key.clone());
-                }
-            }
-            let advice = apps::pick(&selected, &frozen.owner.tags)?;
-            ensure!(
-                advice.len() == learned.len(),
-                "Select only matching app skills within the advice budget."
-            );
+            let (message, refs, advice) = selected_input(p, &frozen, message, prompt_file, skill)?;
             let limits = json!({"scope_sha256":scope,"routes_sha256":digest(&routes),
                 "prompt_sha256":sha(&message),"max_calls":max_calls,"seconds":seconds,"max_changed_bytes":max_changed_bytes});
             let brief = Brief {
@@ -362,7 +383,7 @@ pub fn dispatch(p: &mut Project, action: &Action) -> Result<Value> {
                 job["id"] == *ticket
                     && matches!(
                         job["state"].as_str(),
-                        Some("pending" | "prepared" | "sending")
+                        Some("pending" | "prepared" | "sending" | "awaiting_reply")
                     )
                     && job["project_prompt"].is_object(),
                 "Select a pending project ticket."

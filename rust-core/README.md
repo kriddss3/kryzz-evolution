@@ -1,8 +1,10 @@
 # Kryzz Evolution · Rust CLI and learning core
 
-**0.4.0-rust.4 is an opt-in preview.** The native `kryzz` CLI and `kryzz_core` library manage projects, check a bounded function language, grade selected browser-app files in Docker and promote lessons only from verified evidence. The shared Rust skill manager handles local reference documents. The CLI has no Python runtime dependency. The first demo needs neither Docker nor a network connection.
+**0.4.0-rust.5 is an opt-in preview.** The native `kryzz` CLI and `kryzz_core` library manage projects, check a bounded function language, grade selected browser-app files in Docker and promote lessons only from verified evidence. The shared Rust skill manager handles local reference documents. The CLI has no Python runtime dependency. The first demo needs neither Docker nor a network connection.
 
 **Direct API proposals and manual projects are available.** Choose OpenRouter, DeepSeek or OpenAI explicitly and review the exact packet before consenting to a potentially billable request. The CLI can produce a diff without Docker. Grading and approved export require Docker. Live accounts, Windows execution and GUI integration were not tested. Native OpenCode execution and paid search remain disabled. Follow the [project workflow](docs/PROJECTS.md) to scope a real checkout, confirm the owner checks, prepare a prompt, grade an answer and export a reviewed copy. See the [desktop contract](docs/DESKTOP.md) for the matched launcher and [engine contract](docs/ENGINE_CONTRACT.md) for the optional verified Linux catalog, offline replay, sandbox probe and Parallel dry runs. The GUI and companion are separate artifacts. Check the [command inventory and results](VERIFICATION.md) before integrating.
+
+**Using a ChatGPT subscription?** Follow the [Codex CLI handoff](docs/CODEX.md). Check a trusted client, review and authorize one packet, submit it yourself in a separate read-only session and import the answer for independent review. Kryzz has no unattended Codex mode or API-key fallback. Check eligibility, usage and any credit charges in Codex yourself.
 
 ### Upgrading from 0.3
 
@@ -162,7 +164,7 @@ Use repeatable `--skill builtin/plan` or `--skill installed/ID` only when intent
 
 ## Providers and desktop clients
 
-See [provider planning](docs/PROVIDERS.md) and the [integration contract](docs/ENGINE_CONTRACT.md). The registry contains 41 v0.4 entries. The saved defaults remain a manual builder with offline advisory rules. Check `project_build` on each catalog row. Engine planning is offline. Only `project send` can dispatch an approved direct coding request. The manual `--opencode` option describes an interactive user-operated handoff.
+See [provider planning](docs/PROVIDERS.md) and the [integration contract](docs/ENGINE_CONTRACT.md). The registry contains 41 v0.4 entries. The saved defaults remain a manual builder with offline advisory rules. Check `project_build` on each catalog row. Engine planning is offline. Only `project send` can dispatch an approved direct coding request. The manual `--opencode` option describes a user-operated handoff. For the official Codex CLI, select `app route build codex MODEL` and use `codex prepare`, `codex handoff` and `codex import`.
 
 Global options precede the command. Use `--home PATH -p NAME --json`. A completed call emits one JSON value on stdout except for explicit `native replay --events`, which uses verified JSON Lines. Exit 0 indicates success. Exit 1 carries verified failure or gate rejection. Exit 2 reports a block on stderr. Check the receipt and exit together. `--version` emits the bare version. The [schemas](schemas/) describe the public shapes. Only a checked ledger transition can grant approval.
 

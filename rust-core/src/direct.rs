@@ -165,7 +165,7 @@ impl Order {
     }
 }
 
-fn encoded(v: &Value) -> Result<Vec<u8>> {
+pub(crate) fn encoded(v: &Value) -> Result<Vec<u8>> {
     let mut b = serde_json::to_vec_pretty(v)?;
     b.push(b'\n');
     Ok(b)
@@ -235,7 +235,12 @@ pub(crate) fn prepare(
     Ok(receipt)
 }
 
-fn verify_selection(p: &Project, plan: &Plan, ticket: &Value, packet: &Value) -> Result<usize> {
+pub(crate) fn verify_selection(
+    p: &Project,
+    plan: &Plan,
+    ticket: &Value,
+    packet: &Value,
+) -> Result<usize> {
     let (_, bytes) = workspace::verify(p, plan, ticket)?;
     ensure!(
         ticket["task"] == plan.owner.id
@@ -259,7 +264,7 @@ fn verify_selection(p: &Project, plan: &Plan, ticket: &Value, packet: &Value) ->
     Ok(bytes)
 }
 
-fn validate(plan: &Plan, id: &str, reply: &Value, max_bytes: usize) -> Result<Files> {
+pub(crate) fn validate(plan: &Plan, id: &str, reply: &Value, max_bytes: usize) -> Result<Files> {
     let files = plan.apply(Reply::parse(reply.clone())?, id)?;
     ensure!(
         plan.changes(&files)

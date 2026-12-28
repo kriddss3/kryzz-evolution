@@ -544,6 +544,7 @@ fn direct_cli_reports_true_scope_and_fails_closed_before_network() {
         let expected = match row["id"].as_str().unwrap() {
             "manual" | "alibaba" => "manual",
             "openai" | "openrouter" | "deepseek" => "direct_api",
+            "codex" => "codex_interactive",
             "native" => "blocked_native",
             _ => "unavailable",
         };
@@ -691,4 +692,387 @@ fn subscription_handoff_only_describes_a_user_operated_command() {
     assert_eq!(r["interactive"]["automated"], false);
     assert!(!d.path("handoff/transport.json").exists());
     assert!(!d.text("handoff/request.json").contains("opencode"));
+}
+
+// These integration tests only pass local files between real Kryzz processes.
+// No provider, account, API credential or Codex executable is needed.
+const PREPARE: &[&str] = &[
+    "codex",
+    "prepare",
+    "plan",
+    "--prompt-file",
+    "prompt.txt",
+    "--seconds",
+    "120",
+    "--max-changed-bytes",
+    "512",
+    "--out",
+    "job",
+];
+const RELEASE: &[&str] = &[
+    "codex", "handoff", "plan", "job", "--out", "packet", "--expect",
+];
+const GRANTS: &[&str] = &["--allow-share", "--allow-quota", "--allow-sandbox"];
+const VALIDATE: &[&str] = &["app", "validate-reply", "plan", "reply.json"];
+const CODEX: &[&str] = &["app", "route", "build", "codex", "gpt-5.4"];
+
+impl Lab {
+    fn codex(&self, lifetime: &str) -> Value {
+        self.plan();
+        self.cli(CODEX, 0);
+        let op = self.cli(
+            &[PREPARE, &["--interactive", "--expires-in", lifetime]].concat(),
+            0,
+        );
+        self.write(
+            "reply.json",
+            &json!({"ticket":op["id"],"changes":[{"path":"src/rate.mjs","content":FIX}]})
+                .to_string(),
+        );
+        op
+    }
+    fn release(&self, op: &Value, code: i32) -> Value {
+        self.cli(
+            &[RELEASE, &[op["approval_sha256"].as_str().unwrap()], GRANTS].concat(),
+            code,
+        )
+    }
+    fn import(&self, events: bool, code: i32) -> Value {
+        let hash = sha(self.text("reply.json"));
+        let mut cmd = vec![
+            "codex",
+            "import",
+            "plan",
+            "job",
+            "reply.json",
+            "--expect",
+            &hash,
+            "--out",
+            "proposal",
+        ];
+        if events {
+            cmd.push("--events");
+        }
+        self.cli(&cmd, code)
+    }
+}
+
+#[test]
+fn codex_is_an_explicit_subscription_handoff_without_live_fallback() {
+    let d = Lab::new();
+    let c = d.cli(&["capabilities"], 0);
+    assert_eq!(c["features"]["codex_interactive"], true);
+    for key in ["automated", "api_key_fallback", "quota_verified"] {
+        assert_eq!(c["codex"][key], false);
+    }
+    d.plan();
+    let interactive = [PREPARE, &["--interactive"]].concat();
+    d.cli(&interactive, 2);
+    for model in ["gpt-5-latest", "gpt-5-Auto", "other"] {
+        d.cli(&["app", "route", "build", "codex", model], 0);
+        d.cli(&interactive, 2);
+    }
+    d.cli(CODEX, 0);
+    assert_eq!(
+        d.cli(&["app", "engine-plan"], 0)["execution"],
+        "interactive_handoff_required"
+    );
+    d.cli(PREPARE, 2);
+    d.cli(
+        &[
+            PREPARE,
+            &["--executable", "codex", "--sha256", &"0".repeat(64)],
+        ]
+        .concat(),
+        2,
+    );
+    d.cli(
+        &[PREPARE, &["--interactive", "--expires-in", "86401"]].concat(),
+        2,
+    );
+    d.cli(
+        &[
+            PREPARE,
+            &["--interactive", "--skill", "learned/app/missing"],
+        ]
+        .concat(),
+        2,
+    );
+    d.cli(
+        &[
+            "project",
+            "prompt",
+            "plan",
+            "--prompt-file",
+            "prompt.txt",
+            "--max-calls",
+            "1",
+            "--seconds",
+            "120",
+            "--max-changed-bytes",
+            "512",
+            "--out",
+            "job",
+        ],
+        2,
+    );
+    assert!(!d.path("job").exists());
+    d.cli(&interactive, 0);
+}
+
+#[test]
+fn codex_grants_are_bound_to_the_selected_data_model_and_client() {
+    let d = Lab::new();
+    let op = d.codex("3600");
+    let pin = op["approval_sha256"].as_str().unwrap();
+    assert_eq!(op, d.json("job/operator.json"));
+    assert_eq!(op["client"]["mode"], "operator_check");
+    assert_eq!(op["model_calls"], 0);
+    let packet = d.text("job/request.json");
+    assert_eq!(op["request_sha256"], sha(&packet));
+    assert!(packet.contains(MESSAGE));
+    for hidden in [
+        "retained-rate",
+        "DO_NOT_INCLUDE",
+        "checks",
+        "user checkout",
+        "private/project",
+    ] {
+        assert!(!packet.contains(hidden));
+    }
+    d.cli(VALIDATE, 2);
+    d.import(false, 2);
+    for omit in GRANTS {
+        let flags = GRANTS
+            .iter()
+            .copied()
+            .filter(|f| f != omit)
+            .collect::<Vec<_>>();
+        d.cli(&[RELEASE, &[pin], &flags].concat(), 2);
+    }
+    d.cli(&[RELEASE, &["wrong"], GRANTS].concat(), 2);
+    d.write("job/request.json", &format!("{packet} "));
+    d.release(&op, 2);
+    d.write("job/request.json", &packet);
+    let operator = d.text("job/operator.json");
+    d.write("job/operator.json", &format!("{operator} "));
+    d.release(&op, 2);
+    d.write("job/operator.json", &operator);
+    d.cli(&["app", "route", "build", "codex", "gpt-5.2"], 0);
+    d.release(&op, 2);
+    d.cli(CODEX, 0);
+    d.write("user checkout/src/rate.mjs", FIX);
+    d.release(&op, 2);
+    d.write("user checkout/src/rate.mjs", ORIGINAL);
+    assert!(!d.path("packet").exists());
+    let grant = d.release(&op, 0);
+    assert_eq!(grant["approval_sha256"], pin);
+    assert_eq!(grant["interactive_argv"][0], "codex");
+    assert_eq!(grant["interactive_argv"][2], "read-only");
+    assert_eq!(grant["state"], "awaiting_reply");
+    assert_eq!(grant["model_calls"], 0);
+    assert_eq!(d.text("packet/request.json"), packet);
+    assert_eq!(fs::read_dir(d.path("packet")).unwrap().count(), 2);
+    assert_eq!(d.cli(&["app", "status"], 0)["pending"], json!([op["id"]]));
+    d.cli(
+        &[
+            "codex",
+            "handoff",
+            "plan",
+            "job",
+            "--expect",
+            pin,
+            "--out",
+            "again",
+            "--allow-share",
+            "--allow-quota",
+            "--allow-sandbox",
+        ],
+        2,
+    );
+    d.cli(VALIDATE, 2);
+    let owner = d.text("owner.json");
+    d.write("owner.json", &owner.replace("nonnegative", "tampered"));
+    d.import(false, 2);
+    d.write("owner.json", &owner);
+    let proposal = d.import(false, 0);
+    assert_eq!(proposal["verified"], false);
+    assert_eq!(proposal["approved"], false);
+    assert_eq!(proposal["provenance"], "operator_supplied");
+    assert_eq!(
+        proposal["diff_sha256"],
+        sha(d.text("proposal/candidate.diff"))
+    );
+    assert_eq!(
+        proposal["candidate_sha256"],
+        d.cli(VALIDATE, 0)["candidate_sha256"]
+    );
+    assert!(d.text("proposal/candidate.diff").contains("Math.max"));
+    d.cli(CHECK, 2);
+    assert!(!d.path("review").exists());
+    d.cli(
+        &[APPROVE, &[proposal["diff_sha256"].as_str().unwrap()]].concat(),
+        2,
+    );
+    d.write("reply.json", &d.text("reply.json").replace("* 4", "* 9"));
+    d.cli(VALIDATE, 2);
+    assert_eq!(d.text("user checkout/src/rate.mjs"), ORIGINAL);
+}
+
+#[test]
+fn codex_requires_an_exact_tool_free_reply_within_the_file_scope() {
+    let d = Lab::new();
+    let op = d.codex("3600");
+    d.release(&op, 0);
+    let valid = d.json("reply.json");
+    d.cli(
+        &[
+            "codex",
+            "import",
+            "plan",
+            "job",
+            "reply.json",
+            "--expect",
+            "wrong",
+            "--out",
+            "proposal",
+        ],
+        2,
+    );
+    for (field, value) in [
+        ("path", "index.html"),
+        ("path", "../sensitive"),
+        ("content", "no newline"),
+        ("content", ORIGINAL),
+        ("content", &format!("{}\n", "a".repeat(512))),
+    ] {
+        let mut reply = valid.clone();
+        reply["changes"][0][field] = json!(value);
+        d.write("reply.json", &reply.to_string());
+        d.import(false, 2);
+    }
+    let mut unknown = valid.clone();
+    unknown["tool"] = json!("sensitive");
+    d.write("reply.json", &unknown.to_string());
+    d.import(false, 2);
+    let stream=[
+        json!({"type":"thread.started","thread_id":"thread-1"}),
+        json!({"type":"turn.started"}),
+        json!({"type":"item.completed","item":{"type":"agent_message","id":"item_1","text":valid.to_string()}}),
+        json!({"type":"turn.completed","usage":{"input_tokens":491,"cached_input_tokens":100,"output_tokens":75,"reasoning_output_tokens":12}})
+    ].map(|x|x.to_string()).join("\n");
+    d.write(
+        "reply.json",
+        &stream.replace("agent_message", "command_execution"),
+    );
+    d.import(true, 2);
+    d.write(
+        "reply.json",
+        &format!("{stream}\n{{\"type\":\"error\",\"message\":\"sensitive\"}}"),
+    );
+    d.import(true, 2);
+    assert!(!d.path("proposal").exists());
+    d.write("reply.json", &stream);
+    d.import(false, 2);
+    let proposal = d.import(true, 0);
+    assert_eq!(proposal["format"], "jsonl");
+    assert_eq!(proposal["reported_usage"]["input_tokens"], 491);
+    assert!(proposal["external_calls"].is_null());
+    assert_eq!(proposal["answer_sha256"], digest(&valid));
+    assert_eq!(d.json("proposal/answer.json"), valid);
+    assert!(!d
+        .text("private/project-garage/native-state.json")
+        .contains("thread-1"));
+    d.cli(
+        &[
+            "codex",
+            "import",
+            "plan",
+            "job",
+            "reply.json",
+            "--expect",
+            &sha(&stream),
+            "--events",
+            "--out",
+            "again",
+        ],
+        2,
+    );
+}
+
+#[test]
+fn codex_cancellation_blocks_release_import_and_check() {
+    for stage in 0..3 {
+        let d = Lab::new();
+        let job = d.codex("3600");
+        if stage > 0 {
+            d.release(&job, 0);
+        }
+        if stage > 1 {
+            d.import(false, 0);
+        }
+        d.cli(&["project", "cancel", job["id"].as_str().unwrap()], 0);
+        d.release(&job, 2);
+        d.import(false, 2);
+        d.cli(VALIDATE, 2);
+        assert_eq!(d.cli(&["app", "status"], 0)["pending"], json!([]));
+    }
+}
+
+#[test]
+fn codex_expiry_is_a_return_deadline() {
+    let d = Lab::new();
+    let job = d.codex("1");
+    let grant = d.release(&job, 0);
+    assert_eq!(
+        grant["expires_unix"].as_i64().unwrap() - grant["issued_unix"].as_i64().unwrap(),
+        1
+    );
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    d.import(false, 2);
+    assert!(!d.path("proposal").exists());
+}
+
+#[test]
+#[ignore = "requires a reviewed local Docker image"]
+fn codex_import_gets_an_independent_verdict_before_reviewed_export() {
+    let d = Lab::new();
+    let job = d.codex("3600");
+    d.release(&job, 0);
+    let proposal = d.import(false, 0);
+    d.cli(
+        &[
+            "app",
+            "runtime",
+            "--image",
+            &std::env::var("KRYZZ_TEST_IMAGE").unwrap(),
+        ],
+        0,
+    );
+    let row = d.cli(
+        &[
+            "project",
+            "check",
+            "plan",
+            "proposal/answer.json",
+            "--out",
+            "review",
+        ],
+        0,
+    );
+    assert_eq!(row["passed"], true);
+    assert_eq!(row["provider"], "codex");
+    assert_eq!(row["calls"], 0);
+    assert_eq!(row["diff"], proposal["diff_sha256"]);
+    let run = row["id"].as_str().unwrap();
+    d.cli(&["app", "review", run], 2);
+    d.cli(&[APPROVE, &["wrong"]].concat(), 2);
+    d.cli(&[APPROVE, &[row["diff"].as_str().unwrap()]].concat(), 0);
+    assert_eq!(d.text("export/src/rate.mjs"), FIX);
+    d.cli(
+        &["project", "rollback", "plan", run, "--out", "restored"],
+        0,
+    );
+    assert_eq!(d.text("restored/src/rate.mjs"), ORIGINAL);
+    assert_eq!(d.text("user checkout/src/rate.mjs"), ORIGINAL);
 }

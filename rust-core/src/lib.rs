@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod boundary;
 mod chat;
+pub mod codex;
 pub mod direct;
 mod project;
 pub use boundary::*;

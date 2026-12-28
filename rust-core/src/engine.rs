@@ -94,6 +94,12 @@ pub fn plan_with_steps(routes: &Value, max_calls: u8, steps: Option<u8>) -> Resu
             .is_ok()
         {
             "project_approval_required"
+        } else if invocations.len() == 1
+            && invocations[0].route.role() == Role::Build
+            && invocations[0].route.provider() == "codex"
+            && crate::codex::model_allowed(invocations[0].route.model())
+        {
+            "interactive_handoff_required"
         } else {
             "blocked"
         },

@@ -74,6 +74,10 @@ A successful send creates `proposal/answer.json`, `proposal/candidate.diff` and 
 
 Use `project cancel JOB_ID` to withdraw a prepared, sending or pending ticket. Use `stop` to interrupt work from another process. A submitted call may have disclosed the packet and incurred charges. A reservation is recorded before dispatch. An interrupted, timed-out or rejected dispatch cannot be resent with that ticket. Inspect `app inspect JOB_ID` and the provider's usage statement before deciding whether to prepare a new job. Keep requests, transport files and answers in private storage.
 
+## ChatGPT subscription through Codex
+
+After `project plan`, select the [official Codex CLI handoff](CODEX.md). Review and approve the snapshot, quota and read-only restrictions for one submission. You operate your own authenticated CLI. After import, use `proposal/answer.json` as the answer in the grading step. This route requires no API credential.
+
 ## Interactive OpenCode subscription handoff
 
 For a human-operated session choose `app route build manual` and the two rules roles. Add `--opencode` to the zero-call prompt below. The receipt displays `opencode` as a command for **you** to start in a separate, empty, trusted directory. Choose your authorized account and model interactively, check subscription limits and disable tools. After reviewing the packet, paste only `job/request.json`. Save the plain JSON answer locally as `answer.json`. Kryzz does not start OpenCode, inspect sign-in state, forward credentials or run its instructions. This handoff has no Kryzz API charges. Your external session may have costs.

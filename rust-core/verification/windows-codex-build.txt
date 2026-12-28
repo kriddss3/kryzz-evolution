@@ -1,0 +1,52 @@
+Kryzz 0.4.0-rust.5
+rustc 1.91.1 (ed61e7d7e 2025-11-07)
+Zig 0.14.1
+Target x86_64-pc-windows-gnu
+Linked test executables 16, executed 0
+Test targets
+kryzz_core-05e9ec7fb34fce2b.exe
+cli-c48f90dbf78399a3.exe
+projects-3a32d5d31c200c34.exe
+companion-c94d3634eeb5972a.exe
+learning-85202cfd0eadcb2e.exe
+codex_probe-d460d2103d468ad9.exe
+evaluator-4a64c0e71e7a316d.exe
+library-db311751c6430424.exe
+container-d24201c9cd3283a7.exe
+kryzz-212d519b15c9f801.exe
+references-d944b190972c1f0c.exe
+lifecycle-4c41b01adf3b5969.exe
+apps-5be03a80994f91da.exe
+workflow-c9be9c3654bdbf92.exe
+desktop-26133e4a5bd03da3.exe
+providers-0fa365e340369762.exe
+PE32+ executable for MS Windows 6.00 (console), x86-64, 6 sections
+Unsigned Windows console executable. No Windows files executed.
+					HIGH_ENTROPY_VA
+					DYNAMIC_BASE
+					NX_COMPAT
+Direct DLL imports (17)
+ADVAPI32.dll
+api-ms-win-core-synch-l1-2-0.dll
+api-ms-win-crt-environment-l1-1-0.dll
+api-ms-win-crt-heap-l1-1-0.dll
+api-ms-win-crt-math-l1-1-0.dll
+api-ms-win-crt-private-l1-1-0.dll
+api-ms-win-crt-runtime-l1-1-0.dll
+api-ms-win-crt-stdio-l1-1-0.dll
+api-ms-win-crt-string-l1-1-0.dll
+api-ms-win-crt-time-l1-1-0.dll
+api-ms-win-crt-utility-l1-1-0.dll
+bcrypt.dll
+bcryptprimitives.dll
+KERNEL32.dll
+ntdll.dll
+USERENV.dll
+WS2_32.dll
+All 16 declared Windows test targets linked.
+No matching absolute or staging paths in release strings.
+Source fingerprint matches both test and release CLI builds, KRYZZ_ENGINE=5f87ebd9a6e959b674a7d37366c0d30fb3804033f492412f678fc871e4cfa764
+Test inputs unchanged during build.
+Release bytes 10057216
+SHA-256 456f046337ad9d36df04048049025fd58acd254bea00c135f1ca56eaec350cb9
+Exact desktop-pair schema bytes with CLI 0.4.0-rust.5 confirmed inside Windows desktop test. No Windows binary executed.

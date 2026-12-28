@@ -1,0 +1,136 @@
+scenario	arguments	python_exit	rust_exit	comparison
+labels/task	task labels.json	0	0	equal
+labels/hidden-blocked	run labels.json channel --backend fixture	2	2	exit only
+labels/remember	remember 'Use only the supplied public specification.'	0	0	equal
+labels/forget	forget 1	0	0	equal
+labels/stop	stop	0	0	equal
+labels/stopped-blocked	run labels.json page --backend fixture	2	2	exit only
+labels/resume	resume	0	0	equal
+labels/run	run labels.json page --backend fixture --out labels-first.diff	1	1	equal
+labels/inspect-run	inspect @labels/run	1	1	equal
+labels/review	review @labels/run	0	0	equal
+labels/early-approval-blocked	approve @labels/review	2	2	exit only
+labels/insufficient-calls	evolve labels.json @labels/review --backend fixture --max-calls 1	2	2	exit only
+labels/insufficient-skills	evolve labels.json @labels/review --backend fixture --skill-tokens 0	2	2	exit only
+labels/harmful-review	review @labels/run --tactic compact	0	0	equal
+labels/harmful-evolve	evolve labels.json @labels/harmful-review --backend fixture	1	1	equal
+labels/harmful-approval-blocked	approve @labels/harmful-review	2	2	exit only
+labels/sealed-status	status	0	0	equal
+labels/evolve	evolve labels.json @labels/review --backend fixture	0	0	equal
+labels/inspect-eligible	inspect @labels/review	0	0	equal
+labels/duplicate-gate-blocked	evolve labels.json @labels/review --backend fixture	2	2	exit only
+labels/approve	approve @labels/review	0	0	equal
+labels/duplicate-approval-blocked	approve @labels/review	2	2	exit only
+labels/fresh	run labels.json page --backend fixture --out labels-fresh.diff	0	0	equal
+labels/skills	skills	0	0	equal
+labels/search	search word-joins	0	0	equal
+labels/no-match	search not-applicable	0	0	equal
+labels/inspect-skill	inspect word-joins	0	0	equal
+labels/approved-status	status	0	0	equal
+labels/rollback	rollback word-joins	0	0	equal
+labels/rerun	run labels.json page --backend fixture --out labels-rolled-back.diff	1	1	equal
+labels/rolled-status	status	0	0	equal
+labels/inactive-skill	search word-joins	0	0	equal
+limits/task	task limits.json	0	0	equal
+limits/hidden-blocked	run limits.json qualified --backend repair	2	2	exit only
+limits/remember	remember 'Use only the supplied public specification.'	0	0	equal
+limits/forget	forget 1	0	0	equal
+limits/stop	stop	0	0	equal
+limits/stopped-blocked	run limits.json eligible --backend repair	2	2	exit only
+limits/resume	resume	0	0	equal
+limits/run	run limits.json eligible --backend repair --against limits.py --out limits-first.diff	1	1	equal
+limits/inspect-run	inspect @limits/run	1	1	equal
+limits/review	review @limits/run	0	0	equal
+limits/early-approval-blocked	approve @limits/review	2	2	exit only
+limits/insufficient-calls	evolve limits.json @limits/review --backend repair --max-calls 1	2	2	exit only
+limits/insufficient-skills	evolve limits.json @limits/review --backend repair --skill-tokens 0	2	2	exit only
+limits/alternative-review	review @limits/run --tactic exclusive	0	0	equal
+limits/reject	reject @limits/alternative-review	0	0	equal
+limits/rejected-blocked	evolve limits.json @limits/alternative-review --backend repair	2	2	exit only
+limits/evolve	evolve limits.json @limits/review --backend repair	0	0	equal
+limits/inspect-eligible	inspect @limits/review	0	0	equal
+limits/duplicate-gate-blocked	evolve limits.json @limits/review --backend repair	2	2	exit only
+limits/approve	approve @limits/review	0	0	equal
+limits/duplicate-approval-blocked	approve @limits/review	2	2	exit only
+limits/fresh	run limits.json eligible --backend repair --against limits.py --out limits-fresh.diff	0	0	equal
+limits/skills	skills	0	0	equal
+limits/search	search thresholds	0	0	equal
+limits/no-match	search not-applicable	0	0	equal
+limits/inspect-skill	inspect thresholds	0	0	equal
+limits/approved-status	status	0	0	equal
+limits/rollback	rollback thresholds	0	0	equal
+limits/rerun	run limits.json eligible --backend repair --against limits.py --out limits-rolled-back.diff	1	1	equal
+limits/rolled-status	status	0	0	equal
+limits/inactive-skill	search thresholds	0	0	equal
+pilot/task	task pilot.json	0	0	equal
+pilot/hidden-blocked	run pilot.json reserve --backend repair	2	2	exit only
+pilot/remember	remember 'Use only the supplied public specification.'	0	0	equal
+pilot/forget	forget 1	0	0	equal
+pilot/stop	stop	0	0	equal
+pilot/stopped-blocked	run pilot.json checkpoint --backend repair	2	2	exit only
+pilot/resume	resume	0	0	equal
+pilot/run	run pilot.json checkpoint --backend repair --out pilot-first.diff	1	1	equal
+pilot/inspect-run	inspect @pilot/run	1	1	equal
+pilot/review	review @pilot/run	0	0	equal
+pilot/early-approval-blocked	approve @pilot/review	2	2	exit only
+pilot/insufficient-calls	evolve pilot.json @pilot/review --backend repair --max-calls 1	2	2	exit only
+pilot/insufficient-skills	evolve pilot.json @pilot/review --backend repair --skill-tokens 0	2	2	exit only
+pilot/benchmark	benchmark pilot.json @pilot/review --backend repair	0	0	equal
+pilot/duplicate-pilot-blocked	benchmark pilot.json @pilot/review --backend repair	2	2	exit only
+pilot/pilot-approval-blocked	approve @pilot/review	2	2	exit only
+pilot/evolve	evolve pilot.json @pilot/review --backend repair	0	0	equal
+pilot/inspect-eligible	inspect @pilot/review	0	0	equal
+pilot/duplicate-gate-blocked	evolve pilot.json @pilot/review --backend repair	2	2	exit only
+pilot/approve	approve @pilot/review	0	0	equal
+pilot/duplicate-approval-blocked	approve @pilot/review	2	2	exit only
+pilot/fresh	run pilot.json checkpoint --backend repair --out pilot-fresh.diff	0	0	equal
+pilot/skills	skills	0	0	equal
+pilot/search	search arcade-limits	0	0	equal
+pilot/no-match	search not-applicable	0	0	equal
+pilot/inspect-skill	inspect arcade-limits	0	0	equal
+pilot/approved-status	status	0	0	equal
+pilot/rollback	rollback arcade-limits	0	0	equal
+pilot/rerun	run pilot.json checkpoint --backend repair --out pilot-rolled-back.diff	1	1	equal
+pilot/rolled-status	status	0	0	equal
+pilot/inactive-skill	search arcade-limits	0	0	equal
+retry/task	task retry.json	0	0	equal
+retry/hidden-blocked	run retry.json slots --backend repair	2	2	exit only
+retry/remember	remember 'Use only the supplied public specification.'	0	0	equal
+retry/forget	forget 1	0	0	equal
+retry/stop	stop	0	0	equal
+retry/stopped-blocked	run retry.json retry --backend repair	2	2	exit only
+retry/resume	resume	0	0	equal
+retry/run	run retry.json retry --backend repair --out retry-first.diff	1	1	equal
+retry/inspect-run	inspect @retry/run	1	1	equal
+retry/review	review @retry/run	0	0	equal
+retry/early-approval-blocked	approve @retry/review	2	2	exit only
+retry/insufficient-calls	evolve retry.json @retry/review --backend repair --max-calls 1	2	2	exit only
+retry/insufficient-skills	evolve retry.json @retry/review --backend repair --skill-tokens 0	2	2	exit only
+retry/alternative-review	review @retry/run --tactic exclusive	0	0	equal
+retry/reject	reject @retry/alternative-review	0	0	equal
+retry/rejected-blocked	evolve retry.json @retry/alternative-review --backend repair	2	2	exit only
+retry/evolve	evolve retry.json @retry/review --backend repair	0	0	equal
+retry/inspect-eligible	inspect @retry/review	0	0	equal
+retry/duplicate-gate-blocked	evolve retry.json @retry/review --backend repair	2	2	exit only
+retry/approve	approve @retry/review	0	0	equal
+retry/duplicate-approval-blocked	approve @retry/review	2	2	exit only
+retry/fresh	run retry.json retry --backend repair --out retry-fresh.diff	0	0	equal
+retry/skills	skills	0	0	equal
+retry/search	search retry-bounds	0	0	equal
+retry/no-match	search not-applicable	0	0	equal
+retry/inspect-skill	inspect retry-bounds	0	0	equal
+retry/approved-status	status	0	0	equal
+retry/rollback	rollback retry-bounds	0	0	equal
+retry/rerun	run retry.json retry --backend repair --out retry-rolled-back.diff	1	1	equal
+retry/rolled-status	status	0	0	equal
+retry/inactive-skill	search retry-bounds	0	0	equal
+manual/extract	extract limits.py eligible	0	0	equal
+manual/task	task limits.json	0	0	equal
+manual/request	run limits.json eligible --backend manual --out manual-request.json	0	0	equal
+manual/inspect-ticket	inspect @manual/request	0	0	equal
+manual/result	import result limits.json manual-answer.json --against limits.py --out manual-result.diff	0	0	equal
+manual/replay-blocked	import result limits.json manual-answer.json	2	2	exit only
+manual/review	review @manual/result	0	0	equal
+manual/status	status	0	0	equal
+demo/demo	demo	0	0	equal
+demo/demo-reuse-blocked	demo	2	2	exit only

@@ -1,0 +1,217 @@
+{
+  "linux_release_sha256": "849f0597462f03462feb901ed4571d014f5b82ecccb894f3021023e0983f1cb7",
+  "release_cli_no_credentials": [
+    {
+      "provider": "openrouter",
+      "calls_authorized": 2,
+      "calls_reserved": 0,
+      "first_request_sha256": "f72ca03bbd5936e57622eaba379a0dd30451309f55a8af5682adb3b8c3864783",
+      "selected_files": [
+        "index.html",
+        "src/rate.mjs"
+      ],
+      "operator_grants_checked": 3,
+      "credential_failures": 2,
+      "cancel_invalidated_ticket": true
+    },
+    {
+      "provider": "deepseek",
+      "calls_authorized": 1,
+      "calls_reserved": 0,
+      "first_request_sha256": "9497151778cf2141f223805f3ddfe86c36838ed3c3d64d6fc1ed370e06faaede",
+      "selected_files": [
+        "index.html",
+        "src/rate.mjs"
+      ],
+      "operator_grants_checked": 3,
+      "credential_failures": 2,
+      "cancel_invalidated_ticket": true
+    },
+    {
+      "provider": "openai",
+      "calls_authorized": 1,
+      "calls_reserved": 0,
+      "first_request_sha256": "148421274081d5f2573f714db9990c7eb6ca915b234f4ba7984aeecff71ef7ad",
+      "selected_files": [
+        "index.html",
+        "src/rate.mjs"
+      ],
+      "operator_grants_checked": 3,
+      "credential_failures": 2,
+      "cancel_invalidated_ticket": true
+    }
+  ],
+  "real_provider_calls": 0,
+  "unmodified_checkout": true,
+  "manual_opencode": {
+    "automated": false,
+    "command": "opencode",
+    "instructions": "Start opencode yourself in an empty trusted directory. Choose your authorized account manually, disable tools and paste only the reviewed request.json. Save the returned JSON as answer.json and validate it with Kryzz. Subscription limits and charges depend on your account.",
+    "mode": "user_operated"
+  },
+  "rust_test_binary_loopback_tls_and_real_docker": [
+    {
+      "export_blocked": true,
+      "proposal": {
+        "answer_sha256": "b2a176137cff6754e2c4ab567bb5d95a96214772444845c6360e6de647ef4a01",
+        "approval_sha256": "70941d35ecb4dc4ac550153fa59f534a5b28047cedc823fd7783fa87d35db609",
+        "approved": false,
+        "calls": 1,
+        "candidate_sha256": "2d7ee02eb8f2070f5d56b3781ff87930f80f0d983b7a9b09974330fb30828854",
+        "changes": [
+          "src/rate.mjs"
+        ],
+        "cost_usd": null,
+        "diff_sha256": "6f9124b6704f131a5b0f430ba78908e75852d3e311b38e43a8a10a575288d6dc",
+        "model": "deepseek-v4-flash",
+        "provider": "deepseek",
+        "schema": "kryzz.direct-proposal/v1",
+        "status": "unverified",
+        "ticket": "job-1afc77f5e1",
+        "tokens": 575,
+        "turns": [
+          {
+            "answer_sha256": "b2a176137cff6754e2c4ab567bb5d95a96214772444845c6360e6de647ef4a01",
+            "input_tokens": 500,
+            "output_tokens": 75,
+            "request_sha256": "fbb2d872452a3b8a1ad16d73e0b0b3148316c2f8299b33388e213b2ed826f0e1",
+            "turn": 1
+          }
+        ],
+        "verified": false
+      },
+      "review": {
+        "at": "2026-12-28T16:06:34+00:00",
+        "backend": "direct",
+        "calls": 1,
+        "candidate": "2d7ee02eb8f2070f5d56b3781ff87930f80f0d983b7a9b09974330fb30828854",
+        "card": null,
+        "changes": [
+          "src/rate.mjs"
+        ],
+        "checks": {
+          "build": true,
+          "currency": false,
+          "markup": true,
+          "nonnegative": true,
+          "retained-rate": true
+        },
+        "context": "998db7fd6b4ce4a4dbf16da835320552d48b1f06aeba906ad549da22c96d0405",
+        "cycle": null,
+        "diff": "6f9124b6704f131a5b0f430ba78908e75852d3e311b38e43a8a10a575288d6dc",
+        "id": "app-100c62a12c",
+        "library_keys": [
+          "builtin/plan"
+        ],
+        "library_sha256": "97d22ff316ae48cfbfc4764e767011d395afc910f5d2261ed14f21e4441ae564",
+        "manifest": "1a247c0acd7c63b20da0f17c691da2cf5e8e1b803a9f0450a0c4f6d2123f782e",
+        "model": "deepseek-v4-flash",
+        "passed": false,
+        "provider": "deepseek",
+        "runtime": "sha256:4a21fdece57e7d6f4087f5a82ff7fc73a65b9e3eaec33868f6f0ac725214fff1",
+        "signals": [
+          "render"
+        ],
+        "source": "51966a32dde032e7d8d2ec9f984648f4c1fe65ca11ae04a98df37e18c6d31472",
+        "status": "failed",
+        "tags": [
+          "billing"
+        ],
+        "task": "parking",
+        "ticket": "job-1afc77f5e1",
+        "used": [],
+        "wall_ms": 13080.65,
+        "worker": "5e260e85ed88ed54d548262cad653f511ae9b75c0d9989ac1be7e78f5f90ddcb"
+      }
+    },
+    {
+      "approved": {
+        "candidate": "92b0e269228902e31252389e7203f4693058cb34d9fbaea1d6b9ccc7763dd9bd",
+        "exported": 2,
+        "id": "app-fdf1fabf76",
+        "status": "approved"
+      },
+      "proposal": {
+        "answer_sha256": "7c0b32246b9d08871fbe4cb7e1603343c8840ff9bf5ddeb74c0324c4c0ec8d55",
+        "approval_sha256": "1b6759e252af7eb27b758d7ec59448fac8ce5db056e43b01c2d9dcfb01103eae",
+        "approved": false,
+        "calls": 2,
+        "candidate_sha256": "92b0e269228902e31252389e7203f4693058cb34d9fbaea1d6b9ccc7763dd9bd",
+        "changes": [
+          "index.html",
+          "src/rate.mjs"
+        ],
+        "cost_usd": null,
+        "diff_sha256": "fa99730261f772ff9bea5232b3e1969a003d3a98100759c59d607a807a8fb4f3",
+        "model": "openai/gpt-4.1-mini-2025-04-14",
+        "provider": "openrouter",
+        "schema": "kryzz.direct-proposal/v1",
+        "status": "unverified",
+        "ticket": "job-81860fe341",
+        "tokens": 1150,
+        "turns": [
+          {
+            "answer_sha256": "75f3980b2ee4698fda7aeca69232df66512f0967bde9c15287f199b2df2bef40",
+            "input_tokens": 500,
+            "output_tokens": 75,
+            "request_sha256": "77a9f41b343e7f50974a92951578a989af582eab103f3c44798d7e3627e728a8",
+            "turn": 1
+          },
+          {
+            "answer_sha256": "7c0b32246b9d08871fbe4cb7e1603343c8840ff9bf5ddeb74c0324c4c0ec8d55",
+            "input_tokens": 500,
+            "output_tokens": 75,
+            "request_sha256": "1f6938949312625dec7e64a66b7cf1e6e8d554d414f7ae0583c705fd05f67d79",
+            "turn": 2
+          }
+        ],
+        "verified": false
+      },
+      "review": {
+        "at": "2026-12-28T16:06:49+00:00",
+        "backend": "direct",
+        "calls": 2,
+        "candidate": "92b0e269228902e31252389e7203f4693058cb34d9fbaea1d6b9ccc7763dd9bd",
+        "card": null,
+        "changes": [
+          "index.html",
+          "src/rate.mjs"
+        ],
+        "checks": {
+          "build": true,
+          "currency": true,
+          "markup": true,
+          "nonnegative": true,
+          "retained-rate": true
+        },
+        "context": "998db7fd6b4ce4a4dbf16da835320552d48b1f06aeba906ad549da22c96d0405",
+        "cycle": null,
+        "diff": "fa99730261f772ff9bea5232b3e1969a003d3a98100759c59d607a807a8fb4f3",
+        "id": "app-fdf1fabf76",
+        "library_keys": [
+          "builtin/plan"
+        ],
+        "library_sha256": "97d22ff316ae48cfbfc4764e767011d395afc910f5d2261ed14f21e4441ae564",
+        "manifest": "1a247c0acd7c63b20da0f17c691da2cf5e8e1b803a9f0450a0c4f6d2123f782e",
+        "model": "openai/gpt-4.1-mini-2025-04-14",
+        "passed": true,
+        "provider": "openrouter",
+        "runtime": "sha256:4a21fdece57e7d6f4087f5a82ff7fc73a65b9e3eaec33868f6f0ac725214fff1",
+        "signals": [
+          "bounds",
+          "render"
+        ],
+        "source": "51966a32dde032e7d8d2ec9f984648f4c1fe65ca11ae04a98df37e18c6d31472",
+        "status": "checked",
+        "tags": [
+          "billing"
+        ],
+        "task": "parking",
+        "ticket": "job-81860fe341",
+        "used": [],
+        "wall_ms": 10010.19,
+        "worker": "5e260e85ed88ed54d548262cad653f511ae9b75c0d9989ac1be7e78f5f90ddcb"
+      }
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "binary_sha256": "849f0597462f03462feb901ed4571d014f5b82ecccb894f3021023e0983f1cb7",
+  "empty_path": true,
+  "calls": [
+    [
+      "capabilities",
+      0
+    ],
+    [
+      "storage",
+      0
+    ],
+    [
+      "project",
+      "status",
+      0
+    ],
+    [
+      "providers",
+      0
+    ],
+    [
+      "codex",
+      "status",
+      0
+    ],
+    [
+      "codex",
+      "status",
+      0
+    ],
+    [
+      "project",
+      "open",
+      0
+    ],
+    [
+      "project",
+      "plan",
+      2
+    ],
+    [
+      "project",
+      "plan",
+      0
+    ],
+    [
+      "project",
+      "status",
+      0
+    ],
+    [
+      "app",
+      "route",
+      0
+    ],
+    [
+      "app",
+      "engine-plan",
+      0
+    ],
+    [
+      "project",
+      "status",
+      0
+    ],
+    [
+      "codex",
+      "prepare",
+      0
+    ],
+    [
+      "project",
+      "cancel",
+      0
+    ],
+    [
+      "codex",
+      "prepare",
+      0
+    ],
+    [
+      "codex",
+      "handoff",
+      2
+    ],
+    [
+      "codex",
+      "handoff",
+      2
+    ],
+    [
+      "codex",
+      "handoff",
+      2
+    ],
+    [
+      "codex",
+      "handoff",
+      2
+    ],
+    [
+      "codex",
+      "handoff",
+      0
+    ],
+    [
+      "app",
+      "validate-reply",
+      2
+    ],
+    [
+      "codex",
+      "import",
+      2
+    ],
+    [
+      "codex",
+      "import",
+      2
+    ],
+    [
+      "codex",
+      "import",
+      0
+    ],
+    [
+      "app",
+      "validate-reply",
+      0
+    ],
+    [
+      "project",
+      "check",
+      2
+    ],
+    [
+      "app",
+      "runtime",
+      0
+    ],
+    [
+      "project",
+      "check",
+      0
+    ],
+    [
+      "app",
+      "review",
+      2
+    ],
+    [
+      "project",
+      "approve",
+      2
+    ],
+    [
+      "project",
+      "approve",
+      0
+    ],
+    [
+      "project",
+      "rollback",
+      0
+    ],
+    [
+      "app",
+      "status",
+      0
+    ]
+  ],
+  "accepted_schema_instances": 20,
+  "invalid_mutations_rejected": 20,
+  "codex": {
+    "real_cli_empty_home": {
+      "automated": false,
+      "chatgpt": false,
+      "cli_version": "0.172.0-alpha.2",
+      "login_command": [
+        "codex",
+        "login"
+      ],
+      "model_calls": 0,
+      "quota_verified": false,
+      "schema": "kryzz.codex-status/v1",
+      "state": "login_required",
+      "status_command": [
+        "codex",
+        "login",
+        "status"
+      ]
+    },
+    "trusted_image_sha256": "b8c20a7af7f4608bd02dea61981fa42de10e49101ae19bfa9bff1ed6bc400ec0",
+    "model_api_calls": 0,
+    "authenticated_session_tested": false,
+    "synthetic_cli": {
+      "fixed_command_invocations": 16,
+      "method_change_refused": true,
+      "rechecked_client": true,
+      "model_calls": 0
+    },
+    "synthetic_answer": {
+      "format": "jsonl",
+      "verified_on_import": false,
+      "operator_supplied": true,
+      "event_count": 4,
+      "tool_execution": false,
+      "truncated_and_failed_turns_rejected": true,
+      "independent_grading": true,
+      "learning_blocked": true
+    }
+  },
+  "project": {
+    "selected_files": [
+      "src/rate.mjs",
+      "index.html"
+    ],
+    "changed": [
+      "index.html",
+      "src/rate.mjs"
+    ],
+    "checks": {
+      "build": true,
+      "currency": true,
+      "markup": true,
+      "nonnegative": true,
+      "retained-rate": true
+    },
+    "library_selection": [
+      "builtin/plan"
+    ],
+    "ticket_cancelled": true,
+    "wrong_hash_blocked": true,
+    "original_tree_unchanged": true,
+    "approved_tree_matches_review": true,
+    "restored_tree_matches_snapshot": true,
+    "diff_sha256": "fa99730261f772ff9bea5232b3e1969a003d3a98100759c59d607a807a8fb4f3",
+    "candidate_sha256": "92b0e269228902e31252389e7203f4693058cb34d9fbaea1d6b9ccc7763dd9bd",
+    "source_sha256": "51966a32dde032e7d8d2ec9f984648f4c1fe65ca11ae04a98df37e18c6d31472",
+    "worker_sha256": "5e260e85ed88ed54d548262cad653f511ae9b75c0d9989ac1be7e78f5f90ddcb",
+    "image_id": "sha256:4a21fdece57e7d6f4087f5a82ff7fc73a65b9e3eaec33868f6f0ac725214fff1"
+  }
+}

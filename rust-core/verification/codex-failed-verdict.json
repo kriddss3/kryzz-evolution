@@ -1,0 +1,22 @@
+{
+  "binary_sha256": "849f0597462f03462feb901ed4571d014f5b82ecccb894f3021023e0983f1cb7",
+  "mode": "operator_check",
+  "synthetic_reply": true,
+  "format": "reply",
+  "verified_on_import": false,
+  "calls": 0,
+  "checks": {
+    "build": true,
+    "currency": true,
+    "markup": true,
+    "nonnegative": true,
+    "retained-rate": false
+  },
+  "verdict": "failed",
+  "check_exit": 1,
+  "correct_diff_approval_exit": 2,
+  "no_export": true,
+  "original_unchanged": true,
+  "accepted_schema_instances": 9,
+  "invalid_mutations_rejected": 9
+}

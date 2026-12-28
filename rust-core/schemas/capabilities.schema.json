@@ -4,10 +4,10 @@
   "description": "Compiled support only. Check desktop installation, Docker runtime and the optional companion separately. Unknown or absent features must stay disabled.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["automatic_fallback","cli_version","companion","contracts","direct","features","limits","live_coding","platform","project_commands","requirements","schema","storage"],
+  "required": ["automatic_fallback","cli_version","codex","companion","contracts","direct","features","limits","live_coding","platform","project_commands","requirements","schema","storage"],
   "properties": {
     "schema": {"const":"kryzz.capabilities/v1"},
-    "cli_version": {"const":"0.4.0-rust.4"},
+    "cli_version": {"const":"0.4.0-rust.5"},
     "platform": {
       "type": "object",
       "additionalProperties": false,
@@ -26,6 +26,8 @@
     "features": {
       "const": {
         "app_docker_grading": true,
+        "codex_interactive": true,
+        "codex_automated": false,
         "desktop_launch": true,
         "direct_api": true,
         "host_code": false,
@@ -46,7 +48,7 @@
     "requirements": {
       "const": {
         "app_docker_grading": "pinned_local_docker_image",
-        "build_routes": ["manual","alibaba","openrouter","deepseek","openai"],
+        "build_routes": ["manual","alibaba","openrouter","deepseek","openai","codex"],
         "critic": "rules",
         "desktop_launch": "verified_sibling_pair",
         "reviewer": "rules"
@@ -82,6 +84,19 @@
         "parallel_dry_run": {"type":"boolean"}
       }
     },
+    "codex": {
+      "type":"object","additionalProperties":false,
+      "required":["schema","commands","status_supported","interactive","automated","api_key_fallback","quota_verified","answer_formats","approval_required","verification_requires_docker","max_packet_bytes","max_event_bytes","status_timeout_seconds"],
+      "properties":{
+        "schema":{"const":"kryzz.codex/v1"},
+        "commands":{"const":["status","prepare","handoff","import"]},
+        "status_supported":{"type":"boolean"},"interactive":{"const":true},"automated":{"const":false},
+        "api_key_fallback":{"const":false},"quota_verified":{"const":false},
+        "answer_formats":{"const":["reply","jsonl"]},"approval_required":{"const":true},
+        "verification_requires_docker":{"const":true},"max_packet_bytes":{"const":262144},
+        "max_event_bytes":{"const":524288},"status_timeout_seconds":{"const":8}
+      }
+    },
     "live_coding": {"const":true},
     "automatic_fallback": {"const":false},
     "direct": {
@@ -103,6 +118,11 @@
       }
     }
   },
+  "allOf":[{
+    "if":{"properties":{"platform":{"properties":{"os":{"enum":["linux","windows"]}}}}},
+    "then":{"properties":{"codex":{"properties":{"status_supported":{"const":true}}}}},
+    "else":{"properties":{"codex":{"properties":{"status_supported":{"const":false}}}}}
+  }],
   "if": {"properties":{"platform":{"properties":{"os":{"const":"linux"},"arch":{"const":"x86_64"}}}}},
   "then": {
     "properties": {

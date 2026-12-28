@@ -7,7 +7,7 @@
   "required": ["schema", "cli_version", "desktop_version", "cli_sha256", "desktop_sha256"],
   "properties": {
     "schema": { "const": "kryzz.desktop-pair/v1" },
-    "cli_version": { "const": "0.4.0-rust.4" },
+    "cli_version": { "const": "0.4.0-rust.5" },
     "desktop_version": {
       "type": "string",
       "pattern": "^0\\.4\\.(?:0|[1-9][0-9]*)(?:-rust\\.(?:0|[1-9][0-9]*))?$",

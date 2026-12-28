@@ -201,7 +201,7 @@ pub fn status(p: &Project) -> Result<Value> {
         .filter(|(_, row)| {
             matches!(
                 row["state"].as_str(),
-                Some("pending" | "prepared" | "sending")
+                Some("pending" | "prepared" | "sending" | "awaiting_reply")
             )
         })
         .map(|(key, _)| key)
@@ -297,7 +297,7 @@ fn panel(p: &Project) -> Result<Value> {
         "lesson":recent(proposals),"notes":p.data["notes"].as_array().context("Invalid notes.")?.len(),
         "cards":p.data["gamekit"]["records"].as_object().map_or(0, Map::len),
         "routes":providers::routes(p)?,"runtime":p.data["app_runtime"],
-        "pending":table(p,"tickets")?.values().filter(|v|matches!(v["state"].as_str(),Some("pending"|"prepared"|"sending"))).count(),
+        "pending":table(p,"tickets")?.values().filter(|v|matches!(v["state"].as_str(),Some("pending"|"prepared"|"sending"|"awaiting_reply"))).count(),
         "plans":table(p,"plans")?.len(),"skills":skills
     }))
 }
@@ -593,6 +593,15 @@ fn preflight(
         ticket["task"] == plan.owner.id
             && ticket["id"] == reply.ticket
             && (ticket["backend"] == "manual"
+                || (ticket["backend"] == "codex"
+                    && ticket["project_prompt"].is_object()
+                    && ticket["answer_sha256"] == digest(&reply)
+                    && ticket["calls_reserved"] == 0
+                    && ticket["handoff"]["id"] == ticket["id"]
+                    && ticket["handoff"]["approval_sha256"]
+                        == ticket["proposal"]["approval_sha256"]
+                    && ticket["proposal"]["verified"] == false
+                    && ticket["proposal"]["approved"] == false)
                 || (ticket["backend"] == "direct"
                     && ticket["project_prompt"].is_object()
                     && ticket["answer_sha256"] == digest(&reply)
@@ -790,14 +799,14 @@ fn grade_answer(
             row[field] = ticket[field].clone();
         }
     }
-    if ticket["backend"] == "direct" {
+    if matches!(ticket["backend"].as_str(), Some("direct" | "codex")) {
         ensure!(
             row["candidate"] == ticket["proposal"]["candidate_sha256"]
                 && row["diff"] == ticket["proposal"]["diff_sha256"],
-            "Direct candidate differs from the proposal."
+            "Candidate differs from the proposal."
         );
-        row["provider"] = ticket["direct"]["provider"].clone();
-        row["model"] = ticket["direct"]["model"].clone();
+        row["provider"] = ticket["build_route"]["provider"].clone();
+        row["model"] = ticket["build_route"]["model"].clone();
         row["calls"] = ticket["calls_reserved"].clone();
     }
     // A second read detects drift while the Docker worker was active.

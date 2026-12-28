@@ -6,6 +6,7 @@ The 41-entry directory describes the public v0.4 routes. Read `project_build` on
 |---|---|
 | `direct_api` | OpenRouter, DeepSeek and OpenAI Chat Completions with explicit model, packet, call and spending approval. |
 | `manual` | Manual reply or interactive Alibaba handoff. The default manual builder also offers `project prompt --opencode`. |
+| `codex_interactive` | [Official Codex CLI](CODEX.md), separate ChatGPT session and operator-supplied answer. Approve sharing, subscription usage and read-only controls each time. |
 | `blocked_native` | Preferred native OpenCode tool loop requires a separate, verified sandbox and end-to-end integration. It remains disabled in this build. |
 | `unavailable` | Stored preset only for this workflow. No automatic replacement or fallback. |
 
@@ -46,6 +47,6 @@ kryzz -p studio --json app routes
 kryzz -p studio --json app engine-plan --steps 4 --max-calls 4
 ```
 
-`native` denotes the separate OpenCode tool loop. Its catalog supports DeepSeek, OpenAI and Groq. `opencode` denotes a separate structured-answer preset. The planner counts 2–8 native steps plus one call per automatic advisor, or one call per ordinary automatic role. It marks direct builds with both rules advisors as `project_approval_required`. This is an estimate for the configured roles only. A directed project job defines its own one- or two-call allowance. All other automatic plans remain blocked. Manual and rules roles use zero automated calls.
+`native` denotes the separate OpenCode tool loop. Its catalog supports DeepSeek, OpenAI and Groq. `opencode` denotes a separate structured-answer preset. The planner counts 2–8 native steps plus one call per automatic advisor, or one call per ordinary automatic role. It marks direct builds with both rules advisors as `project_approval_required`. A Codex build with an exact supported model identifier and two rules roles reports `interactive_handoff_required`. Its estimate counts one user submission, while Kryzz dispatches zero calls. This is an estimate for the configured roles only. A directed project job defines its own one- or two-call allowance. All other automatic plans remain blocked. Manual and rules roles use zero automated calls.
 
 Use `app route build manual` to explicitly restore the default. See the [route schema](../schemas/route.schema.json) and [companion conditions](ENGINE_CONTRACT.md).

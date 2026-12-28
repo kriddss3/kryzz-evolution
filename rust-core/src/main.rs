@@ -5,7 +5,8 @@ use anyhow::{bail, ensure, Context, Result};
 use clap::{error::ErrorKind, Args, Parser, Subcommand};
 use kryzz_core::{
     apps::{self, SnapshotCmd},
-    cards, companion, desktop, engine, evaluator, exchange, flow, gate, home, learning, library,
+    cards, codex, companion, desktop, engine, evaluator, exchange, flow, gate, home, learning,
+    library,
     providers::{self, Filter, RouteArgs},
     references, safe_path, slug,
     suite::Suite,
@@ -46,6 +47,11 @@ enum Cmd {
     Project {
         #[command(subcommand)]
         action: workspace::Action,
+    },
+    /// Check Codex sign-in, hand off a reviewed scope or import a local reply.
+    Codex {
+        #[command(subcommand)]
+        action: codex::Action,
     },
     /// Check the separately pinned Rust engine and replay its offline protocol.
     Native(companion::Native),
@@ -279,6 +285,11 @@ fn status(p: &Project) -> Result<Value> {
 }
 
 fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
+    if let Cmd::Codex { action } = cmd {
+        if let Some(v) = codex::status(action) {
+            return Ok(v);
+        }
+    }
     match cmd {
         Cmd::Capabilities => return Ok(workspace::capabilities()),
         Cmd::Storage => return Ok(kryzz_core::storage(&home(cli.home.as_deref())?)),
@@ -373,6 +384,7 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
             App::NativeRuntime { .. } | App::NativeDemo { .. } => unreachable!(),
             App::Snapshot(args) => apps::dispatch(&mut p, args),
         },
+        Cmd::Codex { action } => codex::dispatch(&mut p, action),
         Cmd::Project { action } => workspace::dispatch(&mut p, action),
         Cmd::Status => status(&p),
         Cmd::Task { suite } => {
