@@ -1,0 +1,97 @@
+--- a/.github/workflows/kryzz-proof.yml
++++ b/.github/workflows/kryzz-proof.yml
+@@ -209,6 +209,8 @@
+           if-no-files-found: error
+   verify:
+     needs: [review, cli, native]
++    outputs:
++      stable: ${{ steps.pair.outputs.stable }}
+     runs-on: windows-2025
+     timeout-minutes: 50
+     env:
+@@ -236,6 +238,9 @@
+           name: native-${{ github.run_attempt }}
+           path: .
+       - shell: pwsh
++        id: pair
++        env:
++          KRYZZ_ATTEST: ${{ vars.KRYZZ_ATTEST }}
+         run: ./kryzz-ci/verify.ps1
+       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+         with:
+@@ -244,3 +249,63 @@
+           retention-days: 1
+           compression-level: 0
+           if-no-files-found: error
++
++      - if: vars.KRYZZ_ATTEST == 'true'
++        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
++        with:
++          name: stable-input-${{ github.run_attempt }}
++          path: Kryzz-windows-x64.zip
++          retention-days: 1
++          compression-level: 0
++          if-no-files-found: error
++  provenance:
++    if: vars.KRYZZ_ATTEST == 'true'
++    needs: verify
++    runs-on: ubuntu-24.04
++    timeout-minutes: 15
++    permissions:
++      contents: read
++      id-token: write
++      attestations: write
++    steps:
++      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
++        with:
++          name: stable-input-${{ github.run_attempt }}
++      - env:
++          PAIR: ${{ needs.verify.outputs.stable }}
++        run: |
++          set -euo pipefail
++          [[ "$PAIR" =~ ^[0-9A-F]{64}$ ]]
++          echo "$PAIR  Kryzz-windows-x64.zip" | sha256sum -c -
++      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
++        id: proof
++        with:
++          subject-path: Kryzz-windows-x64.zip
++          create-storage-record: false
++      - env:
++          BUNDLE: ${{ steps.proof.outputs.bundle-path }}
++        run: cp "$BUNDLE" Kryzz-windows-x64.zip.jsonl
++      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
++        with:
++          name: stable-pair-${{ github.run_attempt }}
++          path: Kryzz-windows-x64.zip*
++          retention-days: 1
++          compression-level: 0
++          if-no-files-found: error
++  stable-test:
++    needs: [review, provenance]
++    runs-on: windows-2025
++    timeout-minutes: 35
++    steps:
++      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
++        with:
++          persist-credentials: false
++          sparse-checkout: kryzz-stable
++      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
++        with:
++          name: stable-pair-${{ github.run_attempt }}
++          path: candidate
++      - shell: powershell
++        env:
++          VERSION: ${{ needs.review.outputs.version }}
++        run: ./kryzz-stable/stable-test.ps1
+--- a/kryzz-ci/verify.ps1
++++ b/kryzz-ci/verify.ps1
+@@ -79,3 +79,9 @@
+ $receipt|ConvertTo-Json|Set-Content "$proof/receipt.json" -Encoding ascii
+ Copy-Item reviewed.zip $proof
+ Get-Content "$proof/receipt.json"
++
++if($env:KRYZZ_ATTEST -eq 'true'){
++  Copy-Item "$work/kryzz.exe" "$stage/KryzzLauncher.exe"
++  [IO.Compression.ZipFile]::CreateFromDirectory($stage,"$work/Kryzz-windows-x64.zip")
++  "stable=$((Get-FileHash Kryzz-windows-x64.zip).Hash)" >> $env:GITHUB_OUTPUT
++}

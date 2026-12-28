@@ -1,0 +1,128 @@
+--- a/.github/workflows/kryzz-proof.yml
++++ b/.github/workflows/kryzz-proof.yml
+@@ -26,10 +26,11 @@
+   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+ jobs:
+   review:
+-    if: github.repository == 'kriddss3/kryzz-evolution' && github.event.repository.private == false && github.ref == 'refs/heads/ci/kryzz-windows' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Kryzz review '))
++    if: github.repository == 'kriddss3/kryzz-evolution' && github.event.repository.private == false && github.ref == 'refs/heads/ci/kryzz-windows' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Kryzz review ') || startsWith(github.event.head_commit.message, 'Kryzz attest '))
+     runs-on: ubuntu-24.04
+     timeout-minutes: 20
+     outputs:
++      attest: ${{ steps.intent.outputs.attest }}
+       digest: ${{ steps.review.outputs.digest }}
+       tree: ${{ steps.review.outputs.tree }}
+       version: ${{ steps.review.outputs.version }}
+@@ -38,20 +39,20 @@
+       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+         with:
+           persist-credentials: false
++          fetch-depth: 2
+           sparse-checkout: |
+             kryzz-ci
++            kryzz-gate
+             integration
++      - id: intent
++        env:
++          DISPATCH_MANIFEST: ${{ inputs.manifest_sha256 }}
++          TRIGGER_LOGIN: ${{ github.triggering_actor }}
++        run: python kryzz-gate/gate.py intent
+       - id: review
+         env:
+-          MANIFEST: ${{ inputs.manifest_sha256 }}
+-        run: |
+-          set -euo pipefail
+-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+-            subject=$(git show -s --format=%s HEAD)
+-            MANIFEST=${subject#Kryzz review }
+-          fi
+-          [[ "$MANIFEST" =~ ^[0-9a-f]{64}$ ]]
+-          REVIEW="$MANIFEST" python kryzz-ci/prepare.py review
++          REVIEW: ${{ steps.intent.outputs.manifest }}
++        run: python kryzz-ci/prepare.py review
+       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+         with:
+           name: reviewed-${{ github.run_attempt }}
+@@ -240,7 +241,7 @@
+       - shell: pwsh
+         id: pair
+         env:
+-          KRYZZ_ATTEST: ${{ vars.KRYZZ_ATTEST }}
++          KRYZZ_ATTEST: ${{ needs.review.outputs.attest }}
+         run: ./kryzz-ci/verify.ps1
+       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+         with:
+@@ -250,7 +251,7 @@
+           compression-level: 0
+           if-no-files-found: error
+ 
+-      - if: vars.KRYZZ_ATTEST == 'true'
++      - if: needs.review.outputs.attest == 'true'
+         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+         with:
+           name: stable-input-${{ github.run_attempt }}
+@@ -259,8 +260,8 @@
+           compression-level: 0
+           if-no-files-found: error
+   provenance:
+-    if: vars.KRYZZ_ATTEST == 'true'
+-    needs: verify
++    if: needs.review.outputs.attest == 'true'
++    needs: [review, verify]
+     runs-on: ubuntu-24.04
+     timeout-minutes: 15
+     permissions:
+--- /dev/null
++++ b/.github/workflows/kryzz-draft.yml
+@@ -0,0 +1,51 @@
++name: Kryzz reviewed release draft
++on:
++  push:
++    branches: [ci/kryzz-windows]
++permissions: {}
++concurrency:
++  group: kryzz-release-draft
++  cancel-in-progress: false
++jobs:
++  inspect:
++    if: github.repository == 'kriddss3/kryzz-evolution' && github.repository_id == '1515047429' && github.actor_id == '181084927' && github.triggering_actor == github.actor && github.event.repository.private == false && startsWith(github.event.head_commit.message, 'Kryzz draft ')
++    runs-on: ubuntu-24.04
++    timeout-minutes: 20
++    permissions:
++      actions: read
++      contents: read
++    steps:
++      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
++        with:
++          persist-credentials: false
++          fetch-depth: 2
++          sparse-checkout: |
++            kryzz-gate
++            kryzz-stable
++            integration
++      - name: Verify run, attempt, jobs, artifact, release bytes and provenance
++        env:
++          GH_TOKEN: ${{ github.token }}
++          TRIGGER_LOGIN: ${{ github.triggering_actor }}
++        run: python kryzz-gate/gate.py inspect
++  draft:
++    needs: inspect
++    runs-on: ubuntu-24.04
++    timeout-minutes: 20
++    permissions:
++      actions: read
++      contents: write
++    steps:
++      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
++        with:
++          persist-credentials: false
++          fetch-depth: 2
++          sparse-checkout: |
++            kryzz-gate
++            kryzz-stable
++            integration
++      - name: Independently verify again and create only a draft
++        env:
++          GH_TOKEN: ${{ github.token }}
++          TRIGGER_LOGIN: ${{ github.triggering_actor }}
++        run: python kryzz-gate/gate.py draft

@@ -1,0 +1,51 @@
+name: Kryzz reviewed release draft
+on:
+  push:
+    branches: [ci/kryzz-windows]
+permissions: {}
+concurrency:
+  group: kryzz-release-draft
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.repository == 'kriddss3/kryzz-evolution' && github.repository_id == '1515047429' && github.actor_id == '181084927' && github.triggering_actor == github.actor && github.event.repository.private == false && startsWith(github.event.head_commit.message, 'Kryzz draft ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            kryzz-gate
+            kryzz-stable
+            integration
+      - name: Verify run, attempt, jobs, artifact, release bytes and provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_LOGIN: ${{ github.triggering_actor }}
+        run: python kryzz-gate/gate.py inspect
+  draft:
+    needs: inspect
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            kryzz-gate
+            kryzz-stable
+            integration
+      - name: Independently verify again and create only a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_LOGIN: ${{ github.triggering_actor }}
+        run: python kryzz-gate/gate.py draft

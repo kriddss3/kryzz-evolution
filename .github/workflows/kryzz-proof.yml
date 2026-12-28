@@ -1,0 +1,312 @@
+name: Kryzz Windows proof
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_sha256:
+        description: Reviewed SHA-256 of integration/manifest.json
+        required: true
+        type: string
+  push:
+    branches: [ci/kryzz-windows]
+permissions:
+  contents: read
+concurrency:
+  group: kryzz-proof
+  cancel-in-progress: false
+env:
+  OPENCODE_CHANNEL: latest
+  OPENCODE_RUNE_BUILD_CHANNEL: stable
+  OPENCODE_RUNE_BUNDLE_CLI: '0'
+  OPENCODE_DISABLE_AUTOUPDATE: '1'
+  OPENCODE_DISABLE_MODELS_FETCH: '1'
+  CARGO_INCREMENTAL: '0'
+  CARGO_BUILD_JOBS: '2'
+  GIT_TERMINAL_PROMPT: '0'
+  POWERSHELL_TELEMETRY_OPTOUT: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+jobs:
+  review:
+    if: github.repository == 'kriddss3/kryzz-evolution' && github.event.repository.private == false && github.ref == 'refs/heads/ci/kryzz-windows' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Kryzz review ') || startsWith(github.event.head_commit.message, 'Kryzz attest '))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      attest: ${{ steps.intent.outputs.attest }}
+      digest: ${{ steps.review.outputs.digest }}
+      tree: ${{ steps.review.outputs.tree }}
+      version: ${{ steps.review.outputs.version }}
+      serial: ${{ steps.review.outputs.serial }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            kryzz-ci
+            kryzz-gate
+            integration
+      - id: intent
+        env:
+          DISPATCH_MANIFEST: ${{ inputs.manifest_sha256 }}
+          TRIGGER_LOGIN: ${{ github.triggering_actor }}
+        run: python kryzz-gate/gate.py intent
+      - id: review
+        env:
+          REVIEW: ${{ steps.intent.outputs.manifest }}
+        run: python kryzz-ci/prepare.py review
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reviewed-${{ github.run_attempt }}
+          path: reviewed.zip
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  web:
+    needs: review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 280
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    env:
+      OPENCODE_VERSION: ${{ needs.review.outputs.version }}
+      OPENCODE_RUNE_VERSION: ${{ needs.review.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          sparse-checkout: kryzz-ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: reviewed-${{ github.run_attempt }}
+          path: .
+      - run: python kryzz-ci/prepare.py build
+        env:
+          EXPECTED: ${{ needs.review.outputs.digest }}
+          TREE: ${{ needs.review.outputs.tree }}
+      - working-directory: up/packages/desktop
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+          rustup target add wasm32-unknown-unknown
+          grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | grep -Fx 'version = "0.2.129"'
+          cargo install wasm-bindgen-cli --version 0.2.129 --locked --force
+          pwsh -NoProfile -File scripts/web.ps1 -NoServe -Out "$RUNNER_TEMP/web"
+          tar -czf "$GITHUB_WORKSPACE/web.tgz" -C "$RUNNER_TEMP/web" .
+      - id: check
+        shell: pwsh
+        run: |
+          "sha=$((Get-FileHash 'web.tgz').Hash)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: web-${{ github.run_attempt }}
+          path: web.tgz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  native:
+    needs: review
+    runs-on: windows-2025
+    timeout-minutes: 340
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    env:
+      OPENCODE_VERSION: ${{ needs.review.outputs.version }}
+      OPENCODE_RUNE_VERSION: ${{ needs.review.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          sparse-checkout: kryzz-ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: reviewed-${{ github.run_attempt }}
+          path: .
+      - run: python kryzz-ci/prepare.py build
+        env:
+          EXPECTED: ${{ needs.review.outputs.digest }}
+          TREE: ${{ needs.review.outputs.tree }}
+      - shell: bash
+        working-directory: up/packages/desktop
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+          rustc -vV | grep -Fx 'host: x86_64-pc-windows-msvc'
+          bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+          cargo fetch --locked --target x86_64-pc-windows-msvc
+      - shell: pwsh
+        working-directory: up/packages/desktop
+        run: |
+          $ErrorActionPreference='Stop'
+          ./apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/native" -Arch x64 -Profile release-thin -NoPgo -StageOnly
+          Copy-Item ../../LICENSE "$env:RUNNER_TEMP/native/stage/LICENSE-opencode"
+          [IO.Compression.ZipFile]::CreateFromDirectory("$env:RUNNER_TEMP/native/stage","$env:GITHUB_WORKSPACE/native.zip")
+      - id: check
+        shell: pwsh
+        run: |
+          "sha=$((Get-FileHash 'native.zip').Hash)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-${{ github.run_attempt }}
+          path: native.zip
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  cli:
+    needs: [review, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    env:
+      OPENCODE_VERSION: ${{ needs.review.outputs.version }}
+      OPENCODE_RUNE_VERSION: ${{ needs.review.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          sparse-checkout: kryzz-ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: reviewed-${{ github.run_attempt }}
+          path: .
+      - run: python kryzz-ci/prepare.py build
+        env:
+          EXPECTED: ${{ needs.review.outputs.digest }}
+          TREE: ${{ needs.review.outputs.tree }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-${{ github.run_attempt }}
+          path: .
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - env:
+          WEB_SHA: ${{ needs.web.outputs.sha }}
+          BUN_COMPILE_RELEASE: bun-v1.4.4
+          OPENCODE_TARGET: windows-x64-baseline
+        run: |
+          set -euo pipefail
+          echo "$WEB_SHA  web.tgz" | sha256sum -c -
+          export OPENCODE_WEB_DIR="$RUNNER_TEMP/web"
+          mkdir "$OPENCODE_WEB_DIR"
+          tar -xzf web.tgz -C "$OPENCODE_WEB_DIR"
+          test -s "$OPENCODE_WEB_DIR/app_bg.wasm"
+          cd up
+          test "$(bun --version)" = 1.4.4
+          bun install --filter @opencode/cli --frozen-lockfile --ignore-scripts --os=win32 --os=linux --cpu=x64
+          bun packages/cli/script/build.ts --skip-install
+          cp packages/cli/dist/cli-windows-x64-baseline/bin/opencode.exe ../opencode-cli.exe
+          cd packages/cli
+          bun test --max-concurrency 1 --timeout 45000 ./test/run/noninteractive.test.ts ./test/run/process.test.ts ./test/auth-login-choices.test.ts ./test/default-directory.test.ts
+      - id: check
+        shell: pwsh
+        run: |
+          "sha=$((Get-FileHash 'opencode-cli.exe').Hash)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cli-${{ github.run_attempt }}
+          path: opencode-cli.exe
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  verify:
+    needs: [review, cli, native]
+    outputs:
+      stable: ${{ steps.pair.outputs.stable }}
+    runs-on: windows-2025
+    timeout-minutes: 50
+    env:
+      CLI_SHA: ${{ needs.cli.outputs.sha }}
+      NATIVE_SHA: ${{ needs.native.outputs.sha }}
+      EXPECTED: ${{ needs.review.outputs.digest }}
+      TREE: ${{ needs.review.outputs.tree }}
+      VERSION: ${{ needs.review.outputs.version }}
+      SERIAL: ${{ needs.review.outputs.serial }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          sparse-checkout: kryzz-ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: reviewed-${{ github.run_attempt }}
+          path: .
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cli-${{ github.run_attempt }}
+          path: .
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: native-${{ github.run_attempt }}
+          path: .
+      - shell: pwsh
+        id: pair
+        env:
+          KRYZZ_ATTEST: ${{ needs.review.outputs.attest }}
+        run: ./kryzz-ci/verify.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kryzz-windows-unsigned-${{ github.run_attempt }}
+          path: proof/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - if: needs.review.outputs.attest == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stable-input-${{ github.run_attempt }}
+          path: Kryzz-windows-x64.zip
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  provenance:
+    if: needs.review.outputs.attest == 'true'
+    needs: [review, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stable-input-${{ github.run_attempt }}
+      - env:
+          PAIR: ${{ needs.verify.outputs.stable }}
+        run: |
+          set -euo pipefail
+          [[ "$PAIR" =~ ^[0-9A-F]{64}$ ]]
+          echo "$PAIR  Kryzz-windows-x64.zip" | sha256sum -c -
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        id: proof
+        with:
+          subject-path: Kryzz-windows-x64.zip
+          create-storage-record: false
+      - env:
+          BUNDLE: ${{ steps.proof.outputs.bundle-path }}
+        run: cp "$BUNDLE" Kryzz-windows-x64.zip.jsonl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stable-pair-${{ github.run_attempt }}
+          path: Kryzz-windows-x64.zip*
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  stable-test:
+    needs: [review, provenance]
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          sparse-checkout: kryzz-stable
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stable-pair-${{ github.run_attempt }}
+          path: candidate
+      - shell: powershell
+        env:
+          VERSION: ${{ needs.review.outputs.version }}
+        run: ./kryzz-stable/stable-test.ps1
