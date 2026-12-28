@@ -87,7 +87,7 @@ fn small_and_wide_workspace_and_new_session_confirmation() {
     assert!(app.replace_session && app.session.is_none());
 }
 #[test]
-#[ignore = "requires the pinned .4 Rust CLI, Linux helper, trusted builder and verifier images"]
+#[ignore = "requires the pinned .5 Rust CLI, Linux helper, trusted builder and verifier images"]
 fn real_multifile_project_prompt_check_reopen_export_and_rollback() {
     let ctx = Context::default();
     ctx.enable_accesskit();
@@ -243,7 +243,7 @@ fn owner_example_is_preserved_and_separate_from_plain_direction() {
 }
 
 #[test]
-#[ignore = "requires the reviewed Rust .4 CLI"]
+#[ignore = "requires the reviewed Rust .5 CLI"]
 fn matched_rust_demo_remains_separate_from_project_work() {
     use crate::bridge::Action as Demo;
     let tmp = tempfile::tempdir().unwrap();
@@ -305,6 +305,7 @@ fn api_picker_requires_capabilities_and_never_carries_over_a_model() {
         companion: false,
         legacy: false,
         direct: true,
+        codex: true,
     });
     app.draft.choose_route(Route::OpenRouter).unwrap();
     assert!(app.draft.model.is_empty());
@@ -387,6 +388,7 @@ fn provider_buttons_and_manual_selection_work_through_pointer_input() {
         companion: false,
         legacy: false,
         direct: true,
+        codex: true,
     });
     for route in [
         Route::OpenRouter,
@@ -639,3 +641,7 @@ fn loopback_https_one_approved_project_request_and_independent_grading() {
         );
     }
 }
+
+#[cfg(target_os = "linux")]
+#[path = "codex_tests.rs"]
+mod codex_tests;

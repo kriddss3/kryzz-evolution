@@ -1,8 +1,8 @@
 # Kryzz Evolution Desktop
 
-This Rust desktop opens a selected browser app. Choose **manual handoff** or **one explicitly approved API request** to OpenRouter, DeepSeek or OpenAI. Review the exact HTTPS body and charge authorization, inspect the proposed diff and run independent Docker checks. Approval exports a new folder. Rollback restores the originals to a separate folder.
+This Rust desktop opens a selected browser app. Choose **Codex / ChatGPT** for a user-operated CLI turn, a **manual handoff**, or **one explicitly approved API request** to OpenRouter, DeepSeek or OpenAI. Review the exact HTTPS body and charge authorization, inspect the proposed diff and run independent Docker checks. Approval exports a new folder. Rollback restores the originals to a separate folder.
 
-The reviewed CLI is `0.4.0-rust.4`. External accounts, provider behavior and Windows execution are unverified. The CLI launcher clears credentials. The [project guide](PROJECTS.md) explains both ways to authorize a direct request, file limits and a small example. See the [verification record](PROJECT_TESTING.md) and [private package procedure](project-package/README.md). Keep a working v0.3 installation in place. This preview uses `.kryzz-native` and leaves `.kryzz-evolution` separate. No installer update or SQLite migration is included.
+The reviewed CLI is `0.4.0-rust.5`. [Codex guidance](PROJECTS.md#codex-with-chatgpt) explains how to isolate a custom provider default and verify the official route. You start and operate Codex yourself. Kryzz cannot verify your allowance or prevent credit usage. External accounts, provider behavior and Windows execution are unverified. The CLI launcher clears credentials. The [project guide](PROJECTS.md) explains both ways to authorize a direct request, file limits and a small example. See the [verification record](CODEX_TESTING.md) and [private package procedure](project-package/README.md). Keep a working v0.3 installation in place. This preview uses `.kryzz-native` and leaves `.kryzz-evolution` separate. No installer update or SQLite migration is included.
 
 ## Build the project workspace
 

@@ -1,6 +1,6 @@
 # Work on a browser app
 
-**0.4.0-rust.4 is a private integration build.** Choose a folder, describe a change and review a proposal from a manual operator or a single direct API request. The app can show a proposed diff without Docker. A verified local Docker runtime and passing owner checks are required for export. The app never writes back to the selected files.
+**0.4.0-rust.5 is a private integration build.** Choose a folder, describe a change and review a proposal from an interactive Codex session, a manual operator or a single direct API request. The app can show a proposed diff without Docker. A verified local Docker runtime and passing owner checks are required for export. The app never writes back to the selected files.
 
 Local HTTPS tests used scripted replies. External account access, live model compatibility and Windows operation are unverified. OpenCode handoff is manual. Live OpenCode tools and paid search are unavailable.
 
@@ -31,7 +31,28 @@ The default state base is `%USERPROFILE%\.kryzz-native` on Windows and `~/.kryzz
 4. Under **Providers**, select one of the routes below. The critic and reviewer use rules. Choose an existing local Docker image for later verification.
 5. Click **Review snapshot**. The app saves a private draft and opens this native project selection. Inspect the direction, goal, paths, file contents, source and owner hashes and CLI scope. Cancel leaves the local draft and selection. **Create snapshot** freezes that scope, saves the routes and issues one ticket. No API call has happened yet. The grading budget is 120 seconds and at most 192 KiB of replacements.
 6. Inspect the public request. Selected read-only files are included alongside editable files. Keep owner checks, the plan, `operator.json`, session, local paths and ledger private. This desktop includes no skills automatically. The Skills page manages references and displays the selected project's locked lessons.
-7. Obtain an answer using either **Direct API** or **Manual handoff** below. Use a new reviewed snapshot to change routes.
+7. Obtain an answer through **Codex / ChatGPT**, **Direct API** or **Manual handoff** below. Use a new reviewed snapshot to change routes.
+
+### Codex with ChatGPT
+
+Use the official [OpenAI Codex CLI](https://developers.openai.com/codex/cli/) separately. The desktop is a local preparation and review tool. It never starts a model turn, reads login files, signs in, passes an API key to Codex, or substitutes a paid provider. ChatGPT eligibility, model access, rate limits and available credits are separate. [Check your usage and plan](https://developers.openai.com/codex/pricing/) before sharing files. Stop if you cannot rule out charges you do not accept.
+
+1. **Check the route before signing in.** The model name alone does not select OpenAI. An existing Alibaba or other custom provider may remain active. If you use a custom default, choose a clean private `CODEX_HOME` with no inherited custom settings in a separate terminal, and use an unrelated empty working directory. Leave the original home and its credentials untouched. The [Windows owner guide](project-package/READ-ME-FIRST.txt) shows temporary, current-CMD-only steps. Avoid profiles layered onto unverified base settings. Check local and managed configuration, network policy, active integrations and environment. Stop on any remaining custom endpoint, provider lock, proxy, API-key authentication or uncertainty. Do not bypass managed controls.
+2. **Verify ChatGPT sign-in in that terminal.** Run `codex login status`. When signed out, use `codex login` and choose ChatGPT yourself. Follow [official authentication guidance](https://developers.openai.com/codex/auth/). No account data belongs in Kryzz. Under **Providers → Codex / ChatGPT**, enter an exact available `gpt-` model. For a separate home, use **Confirm in Codex** and confirm only after checking the account and workspace.
+3. **Optional native status check.** Use **Check native CLI** only for your normal, trusted default profile. Supply the absolute native executable path and an independently reviewed SHA-256. Use `codex.exe` on Windows, outside your checkout. Avoid scripts and shims. The matched Kryzz CLI checks version, help and sign-in method with no prompt. Only a recognized ChatGPT login enables checked preparation. The same client is checked again at preparation and local handoff. This probe checks neither provider routing nor quota. Switching modes explicitly clears confirmation. A custom `CODEX_HOME` in another terminal is invisible to this probe.
+4. **Review the selected packet.** Create a snapshot, then open **Review Codex handoff**. Check full contents and hashes. In the empty working directory, use a fresh interactive session in your trusted official client. The desktop shows individual arguments including two per-invocation overrides. The raw `.5` core receipt omits the provider controls. Use the desktop guidance. Never paste JSON arrays into a shell.
+
+   Example for a POSIX shell. Choose the exact reviewed model and ensure all options are supported. A Windows CMD example is in the [owner guide](project-package/READ-ME-FIRST.txt).
+
+   ```sh
+   codex -c 'model_provider="openai"' -c 'forced_login_method="chatgpt"' --sandbox read-only --ask-for-approval on-request --disable shell_tool --disable apps --disable hooks --disable multi_agent -c 'web_search="disabled"' --model gpt-5.4
+   ```
+
+5. **Confirm the effective route yourself.** Use `/status`, `/debug-config` and your trusted configuration to verify the built-in OpenAI provider, ChatGPT workspace, model, usage and read-only permissions. Check `openai_base_url`, `chatgpt_base_url` and environment overrides including `OPENAI_BASE_URL`. Per-session provider and authentication settings alone cannot prevent redirection. Stop unless you can establish the recipient. Disable MCP servers, plugins, hooks, other integrations and tools. Decline requests for tools, permissions, external services or files. Read-only access alone cannot confine all reads to a checkout.
+6. **Authorize locally if appropriate.** Four independent unchecked controls cover official routing, sharing, quota and sandbox. **Authorize local handoff** prepares a packet, without submission. Review the deadline. Submit only `request.json` as one turn yourself within the approved session. Clipboard history can retain the request. The one-hour window starts at local handoff. Local withdrawal cannot stop an external turn, recall shared data or reverse credit usage.
+7. **Return one untrusted answer.** In **02 Return answer** paste one unfenced JSON object or choose a regular UTF-8 file without a BOM. A `.json` answer may contain up to 256 KiB. An already authorized `.jsonl` result may contain a single complete tool-free turn up to 512 KiB and 64 events. Check the returned bytes and SHA-256 before **Import reviewed answer**. Changes to the file invalidate review. A valid import shows a proposed diff with unknown external costs. Only independent verification unlocks approval. Keep Kryzz open while awaiting a reply.
+
+See the official [configuration precedence](https://developers.openai.com/codex/config-basic/), [CLI overrides](https://developers.openai.com/codex/config-advanced/), [provider and login settings](https://developers.openai.com/codex/config-reference/), and [session diagnostics](https://developers.openai.com/codex/cli/slash-commands/).
 
 ### Direct API
 

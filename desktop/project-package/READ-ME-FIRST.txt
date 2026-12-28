@@ -1,36 +1,139 @@
-Kryzz Evolution 0.4.0-rust.4
-PRIVATE INTEGRATION CHECK ONLY
+Kryzz Evolution 0.4.0-rust.5  |  Private owner test
+==================================================
 
-Keep the working v0.3 installation and PATH intact. No update or installer
-is included. Windows files are unsigned cross-builds. Native Windows
-operation, Docker Desktop grading and upgrades require separate tests.
+Unsigned Windows x64 cross-build. Native Windows runtime and live account
+access remain unverified. Keep v0.3 installed. This ZIP has no installer.
+It does not change PATH or migrate old projects. Only trust a ZIP after
+verifying the SHA-256 from your separate delivery message. Stop if Windows
+or your organization blocks it. Keep platform protections enabled.
 
-The matched Rust CLI and desktop accept a manual browser-app handoff or
-one explicitly approved direct API request to OpenRouter, DeepSeek or
-OpenAI. External provider access is untested. Use an account without keys
-for these checks. Choose a model and inspect the prepared request, then
-cancel. Never send a paid request as a smoke test. There is no automatic
-fallback, live OpenCode automation or paid search. The CLI launcher clears
-provider keys. No credential, Docker image or service is included.
+First try a local check
+-----------------------
+Use the supplied one-line command in CMD in the folder holding the ZIP.
+It verifies the archive, creates a new KryzzOwnerTest-* folder under Local
+AppData, checks the sibling pair, prints its location and starts the GUI.
+The launcher clears API keys. A PID alone cannot prove a usable window.
+You should see Project and a Set up Codex / ChatGPT button.
 
-Independent verification requires an already trusted Linux Docker image
-with Node 24 at /usr/local/bin/node and /usr/bin/prlimit. On Windows the
-core looks for Docker Desktop in its standard Program Files location.
-An unverified proposal cannot be approved for export.
+To reopen the same test, open CMD in that extracted folder and run
+  bin\kryzz.exe --home "%CD%\.kryzz-native" -p owner-test --json desktop
+For diagnostics, append --check. Use the explicit bin path. Existing
+kryzz commands on PATH still select the older installation. Rerunning
+the ZIP command creates another separate test. Do not copy these files
+over an existing installation.
 
-Test in a new private directory outside any installation, using fresh
-native state and a disposable project. Keep the independent inventory hash
-and reviewed source alongside the test record. Follow the source
-desktop/project-package/README.md and desktop/PROJECTS.md. On Windows,
-use the reviewed smoke.ps1 from the source tree for read-only checks before
-an explicit test launch. A launch check alone cannot prove a window opened.
-No PATH, profile, registry or installer changes are required.
+Choose a disposable browser project and select only safe .js, .mjs,
+.html, .css or .json files. Mark editable files and write a task. In
+Verification, specify an exported function, an existing passing case,
+and a case to improve. Try Manual handoff first to test a snapshot and
+withdraw it without any external request or account use. No project
+scripts run on the host. Keep the window open during a pending task.
 
-Project state defaults to .kryzz-native, separate from .kryzz-evolution.
-There is no SQLite migration. Keep all personal data out of these tests.
+Using your ChatGPT plan is optional
+-----------------------------------
+Use a separately installed official Codex CLI. Before signing in or
+submitting anything, confirm that the installation, account and workspace
+are trusted. Stop if a policy forces another provider, if any custom
+endpoint, proxy or API-key login remains active, or if you cannot establish
+where the files will go. Check local and managed settings, environment and
+integrations yourself. Login status alone cannot establish this.
 
-The project Apache-2.0 license and third-party notices are included under
-core, desktop and skills. Read both notice inventories together. The CLI
-inventory also covers shared Rust dependencies and adapted skill texts.
-The older desktop notice mentions separate installer tools and CPython.
-These executables use neither those tools nor a Python runtime.
+If Alibaba or another custom provider is your default, leave your normal
+profile unchanged. Use a separate, fresh private CODEX_HOME in a new CMD
+window, outside your project. For example, choose an unused local path
+by running the following lines in that window only. Stop on any error or
+an existing directory. Do not use setx, change PATH, copy credentials or
+disable managed controls. A profile name alone can inherit old settings.
+
+  set "CODEX_HOME=%LOCALAPPDATA%\KryzzCodexCheck-%RANDOM%-%RANDOM%"
+  mkdir "%CODEX_HOME%"
+  mkdir "%CODEX_HOME%-work"
+  cd /d "%CODEX_HOME%-work"
+
+Use a clean, trusted terminal with no provider key variables, custom base
+URLs, proxies, custom gateways, plugins, connectors, hooks or MCP servers.
+Check for openai_base_url, chatgpt_base_url and OPENAI_BASE_URL redirects
+without printing secrets. If you cannot isolate the route safely, stop.
+Do not alter your existing login to switch providers.
+
+In the verified terminal outside your project run
+  codex login status
+If signed out and the route is safe, use codex login and choose ChatGPT
+yourself. Check again. If another login method is active, stop. Never paste
+credentials or login output into Kryzz. An eligible ChatGPT plan may draw
+credits beyond its included allowance. Stop if you cannot confirm usage.
+
+In Providers choose Codex / ChatGPT and enter the exact available gpt-
+model. With a separate CODEX_HOME use Confirm in Codex and check your
+sign-in yourself. With a trusted standard profile you can instead choose
+Check native CLI and provide the native codex.exe path and independently
+verified SHA-256. This probes only the default profile. A package-manager
+shim or unsupported output can block the check. Kryzz never signs in,
+opens account files, starts a model request or falls back to an API key
+on this route.
+
+Review snapshot, then Create snapshot. Inspect the outgoing text and
+exclude secrets. Open the official CLI in a fresh empty directory with
+the exact arguments displayed by the GUI. The raw .5 handoff receipt
+alone lacks the required OpenAI and ChatGPT settings. The desktop adds
+two per-session -c overrides. No default config file is changed by Kryzz.
+
+Example for Windows CMD with a trusted native codex.exe. Substitute your
+exact approved model. Ensure the inner quotes reach Codex as TOML strings.
+Do not paste a JSON array into a shell. Stop on an unsupported option.
+
+  codex.exe -c "model_provider=\"openai\"" -c "forced_login_method=\"chatgpt\"" --sandbox read-only --ask-for-approval on-request --disable shell_tool --disable apps --disable hooks --disable multi_agent -c "web_search=\"disabled\"" --model gpt-5.4
+
+Before sharing, use /status and /debug-config in that empty session.
+Verify the built-in OpenAI provider, ChatGPT account and workspace, exact
+model, usage, read-only sandbox and effective configuration layers. Check
+the active settings beyond those screens if needed. CLI overrides do not
+neutralize gateway or managed-policy overrides. Stop on any ambiguity,
+tool request, integration, permission or model mismatch. Read-only does
+not limit all reads. Do not allow access to your checkout.
+
+Confirm the official route plus the three independent permissions only
+if you intend to use one external turn. Authorize local handoff creates
+a local packet. You must submit it yourself. Paste only the approved
+request into Codex once. Clipboard history may retain a copy. Never run
+returned code or paste a reply into a terminal.
+
+Choose Return answer. Paste one unfenced JSON object or choose a private
+UTF-8 file without a BOM. Only an already authorized, complete tool-free
+turn is accepted as JSONL. Inspect the returned bytes and SHA-256 before
+importing within 60 minutes. Import produces an unverified diff. Withdraw
+ticket closes the local job. Stop any external turn yourself. Charges and
+shared data cannot be recalled.
+
+Verification needs Docker Desktop running Linux containers in its standard
+location and a trusted local image containing Node 24 at /usr/local/bin/node
+and /usr/bin/prlimit. No image pull is attempted. Only passing independent
+checks unlock human approval and export to a fresh folder. Rollback writes
+the original selected files into another new folder. No in-place edits.
+
+Direct API billing is separate. OpenAI, DeepSeek and OpenRouter each
+require a provider key, specific model and separate paid approval.
+Never send a paid request as a smoke test. The ZIP contains no Codex CLI,
+provider credential, Docker image, Python or live OpenCode automation.
+
+To close an optional clean CLI session, exit Codex, use its official
+logout only for the separate test login if appropriate, then close that
+CMD window. Keep any needed test data private.
+
+After testing, exit the app. Keep any wanted files before removing only
+your newly created KryzzOwnerTest-* directory. Its .kryzz-native folder
+contains private test data. The existing .kryzz-evolution SQLite projects
+remain separate. No rollback of a system installation is necessary.
+
+Apache-2.0 applies to original Kryzz code. See the licenses and both
+third-party notice inventories under core, desktop and skills.
+
+Official references
+  https://developers.openai.com/codex/cli/
+  https://developers.openai.com/codex/config-reference/
+  https://developers.openai.com/codex/config-advanced/
+  https://developers.openai.com/codex/cli/slash-commands/
+  https://developers.openai.com/codex/auth/
+  https://developers.openai.com/codex/pricing/
+  https://developers.openai.com/codex/permissions/
+

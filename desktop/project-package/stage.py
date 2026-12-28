@@ -1,4 +1,4 @@
-"""Stage or compare a reviewed .4 test pair. No subprocesses or network access."""
+"""Stage or compare a reviewed .5 test pair. No subprocesses or network access."""
 
 import argparse
 import hashlib
@@ -11,17 +11,17 @@ import tomllib
 
 
 DESKTOP = Path(__file__).resolve().parents[1]
-VERSION = "0.4.0-rust.4"
+VERSION = "0.4.0-rust.5"
 PAIR = "bin/kryzz-desktop.pair.json"
 # Independently reviewed raw executable and input MANIFEST.sha256 pins.
 PINS = {
     "windows": (
-        "c299dd0cde67916f11ec5528372623d3d40f644df4da6228bea8d8b86bf62f57",
-        "e18552b35b93e551a9a827caf82715a35eb7b699ec204ebd5f736e51a786ab12",
+        "456f046337ad9d36df04048049025fd58acd254bea00c135f1ca56eaec350cb9",
+        "ff1ae9a2b82eabae22038cb9d897023de8b73cc15a0c0f2a75eb3516949b48f8",
     ),
     "linux": (
-        "bf6621486cc4e79f29da73a8ac72d0c35b81d4a9f3f286b8c4ea76631a496dae",
-        "32c728b0a20603041d0d371b834d2cf27396a53cf828e6431ac28d582e19fdcd",
+        "849f0597462f03462feb901ed4571d014f5b82ecccb894f3021023e0983f1cb7",
+        "2b7456cde406832171f6fffee3836fa774ddbc0b8479baad0061163922b9925b",
     ),
 }
 
@@ -55,7 +55,7 @@ def read(path, pin=None):
 
 
 def native_gui(data, platform):
-    require(VERSION.encode() in data, "Expected .4 desktop version missing from binary")
+    require(VERSION.encode() in data, "Expected .5 desktop version missing from binary")
     if platform == "windows":
         pe = int.from_bytes(data[60:64], "little")
         require(data[:2] == b"MZ" and pe >= 64 and
@@ -75,7 +75,7 @@ def payload(platform, core, desktop, desktop_sha256):
     require(desktop.name == "kryzz-desktop" + suffix, "Unexpected desktop filename")
     package = tomllib.loads(read(DESKTOP / "Cargo.toml").decode())["package"]
     require(package["name"] == "kryzz-desktop" and package["version"] == VERSION,
-            "Review the matching .4 desktop source first")
+            "Review the matching .5 desktop source first")
     cli = read(core / ("kryzz" + suffix), cli_pin)
     gui = read(desktop, desktop_sha256)
     require(sha(gui) != cli_pin, "The CLI cannot be the desktop")
@@ -185,7 +185,7 @@ def stage(root, files, verify_only):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=PINS)
-    parser.add_argument("--core", type=Path, required=True, help="Unmodified extracted .4 CLI directory")
+    parser.add_argument("--core", type=Path, required=True, help="Unmodified extracted .5 CLI directory")
     parser.add_argument("--desktop", type=Path, required=True)
     parser.add_argument("--desktop-sha256", required=True, help="Previously reviewed final binary digest")
     parser.add_argument("--out", type=Path, required=True)

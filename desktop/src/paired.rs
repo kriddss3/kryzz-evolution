@@ -43,6 +43,7 @@ pub struct Info {
     /// Compiled platform support. Installation is still unchecked.
     pub companion: bool,
     pub direct: bool,
+    pub codex: bool,
 }
 
 fn trusted(path: &Path, file: bool) -> Res<()> {
@@ -208,7 +209,7 @@ fn pair(cli: &Path, desktop: &Path) -> Res<String> {
 pub fn approved_cli() -> Res<&'static str> {
     Ok(match (env::consts::OS, env::consts::ARCH) {
         ("linux", "x86_64") => crate::job::LINUX_PIN,
-        ("windows", "x86_64") => "c299dd0cde67916f11ec5528372623d3d40f644df4da6228bea8d8b86bf62f57",
+        ("windows", "x86_64") => "456f046337ad9d36df04048049025fd58acd254bea00c135f1ca56eaec350cb9",
         _ => return Err(INCOMPATIBLE.into()),
     })
 }
@@ -277,7 +278,11 @@ fn capabilities() -> Value {
         "features":{"desktop_launch":true,"library":true,"skill_drop_in":true,"project_open":true,
             "manual_handoff":true,"direct_api":true,"opencode_handoff":true,"app_docker_grading":true,"reviewed_export":true,"rollback":true,
             "learning_gate":true,"native_live":false,"parallel_live":false,"host_code":false,
-            "in_place_edits":false},
+            "in_place_edits":false,"codex_interactive":true,"codex_automated":false},
+        "codex":{"answer_formats":["reply","jsonl"],"api_key_fallback":false,"approval_required":true,
+            "automated":false,"commands":["status","prepare","handoff","import"],"interactive":true,
+            "max_event_bytes":524288,"max_packet_bytes":262144,"quota_verified":false,"schema":"kryzz.codex/v1",
+            "status_supported":true,"status_timeout_seconds":8,"verification_requires_docker":true},
         "direct":{"approval_required":true,"credential_source":"process_environment","live_tested":false,
             "max_calls":2,"max_output":8192,"max_request_bytes":65536,"max_response_bytes":524288,
             "max_seconds":90,"max_tokens":100000,"schema":"kryzz.direct/v1",
@@ -287,7 +292,7 @@ fn capabilities() -> Value {
             "tools":false,"transport_requires_docker":false,"verification_requires_docker":true},
         "project_commands":["open","status","plan","prompt","send","cancel","check","approve","rollback"],
         "requirements":{"desktop_launch":"verified_sibling_pair","app_docker_grading":"pinned_local_docker_image",
-            "build_routes":["manual","alibaba","openrouter","deepseek","openai"],"critic":"rules","reviewer":"rules"},
+            "build_routes":["manual","alibaba","openrouter","deepseek","openai","codex"],"critic":"rules","reviewer":"rules"},
         "limits":{"calls":2,"grade_seconds":180,"selected_files":32,"editable_files":12,
             "file_bytes":49152,"source_bytes":196608,"prompt_bytes":1600,
             "suffixes":[".js",".mjs",".html",".css",".json"]},
@@ -356,6 +361,10 @@ fn probe(cli: &Path, image: &File, wd: &Path, home: Option<&Path>) -> Res<Value>
     } else {
         cmd.args(["--json", "capabilities"]);
     }
+    read_json(cmd, 5)
+}
+
+pub(crate) fn read_json(mut cmd: Command, seconds: u64) -> Res<Value> {
     let mut child = cmd.spawn().map_err(|_| PROBE)?;
     let result = (|| {
         let stdout = child.stdout.take().ok_or(PROBE)?;
@@ -363,16 +372,16 @@ fn probe(cli: &Path, image: &File, wd: &Path, home: Option<&Path>) -> Res<Value>
         thread::Builder::new()
             .spawn(move || {
                 let mut bytes = Vec::new();
-                let result = stdout.take(16385).read_to_end(&mut bytes).map(|_| bytes);
+                let result = stdout.take(65537).read_to_end(&mut bytes).map(|_| bytes);
                 let _ = tx.send(result);
             })
             .map_err(|_| PROBE)?;
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(seconds);
         let raw = rx
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(Duration::from_secs(seconds))
             .map_err(|_| PROBE)?
             .map_err(|_| PROBE)?;
-        if raw.len() > 16384 || !raw.ends_with(b"\n") {
+        if raw.len() > 65536 || !raw.ends_with(b"\n") {
             return Err(PROBE.into());
         }
         loop {
@@ -399,18 +408,42 @@ pub fn discover(binding: &Binding, home: &Path) -> Res<Info> {
     trusted(home, false)?;
     let binding = Binding::new(binding.path.clone(), binding.sha256.clone())?;
     let cli = image(&binding.path, &binding.sha256)?;
-    // Both queries are read-only. This trusted directory is already present
+    // These queries are read-only. This trusted directory is already present
     // even on launchers without a writable system temporary directory.
     let wd = binding.path.parent().ok_or(PROBE)?;
     let caps = probe(&binding.path, &cli, wd, None)?;
     let companion = check_capabilities(&caps)?;
     let storage = probe(&binding.path, &cli, wd, Some(home))?;
+    let mut command = pinned(&binding.path, &cli, wd);
+    command.args(["--json", "providers", "--role", "build"]);
+    let codex = approved_cli().is_ok_and(|p| p == binding.sha256)
+        && read_json(command, 5).is_ok_and(|v| codex_route(&v));
     Ok(Info {
+        codex,
         legacy: check_storage(&storage, home)?,
         companion,
         direct: caps["features"]["direct_api"] == true
             && approved_cli().is_ok_and(|p| p == binding.sha256),
     })
+}
+
+fn codex_route(catalog: &Value) -> bool {
+    let Some(rows) = catalog["providers"].as_array() else {
+        return false;
+    };
+    let mut selected = rows.iter().filter(|v| v["id"] == "codex");
+    catalog["count"] == rows.len()
+        && selected.next().is_some_and(|v| {
+            v["project_build"] == "codex_interactive"
+                && v["via"] == json!(["cli"])
+                && v["roles"]
+                    .as_array()
+                    .is_some_and(|r| r.iter().any(|s| s == "build"))
+                && ["base_url", "variable"]
+                    .iter()
+                    .all(|k| v.get(*k).is_some_and(Value::is_null))
+        })
+        && selected.next().is_none()
 }
 
 fn check_capabilities(caps: &Value) -> Res<bool> {
@@ -523,7 +556,7 @@ mod tests {
 
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     #[test]
-    #[ignore = "requires the reviewed .4 Linux x86_64 CLI in KRYZZ_TEST_PROJECT_CLI"]
+    #[ignore = "requires the reviewed .5 Linux x86_64 CLI in KRYZZ_TEST_PROJECT_CLI"]
     fn verified_project_cli_metadata_and_launch_identity() {
         // Re-enter exactly this test as a copied executable in an isolated
         // process, so no tests modify the parent's process-wide environment.

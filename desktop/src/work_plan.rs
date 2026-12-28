@@ -32,6 +32,7 @@ pub struct Draft {
     pub checks: String,
     pub route: Route,
     pub opencode: bool,
+    pub account: crate::job::codex::Account,
     pub model: String,
     pub helper: Diagnostic,
     pub objective: String,
@@ -95,6 +96,7 @@ impl Draft {
             helper,
             route: Route::Manual,
             opencode: false,
+            account: Default::default(),
             startup,
             objective: String::new(),
             task_id: "work-task".into(),
@@ -178,8 +180,15 @@ impl Draft {
                 self.goal = owner::read_text(&dir.join("direction.txt"), 1600)?;
                 self.project = owner::read_text(&dir.join("project.txt"), 48)?;
                 let ticket = owner::metadata(&dir.join("ticket.json"), 65536)?;
-                let route = Route::parse(ticket["route"]["provider"].as_str().unwrap_or_default())?;
-                let model = ticket["route"]["model"].as_str().unwrap_or_default();
+                let (route, model) = if ticket["schema"] == "kryzz.codex-job/v1" {
+                    self.account.forget();
+                    (Route::Codex, ticket["model"].as_str().unwrap_or_default())
+                } else {
+                    (
+                        Route::parse(ticket["route"]["provider"].as_str().unwrap_or_default())?,
+                        ticket["route"]["model"].as_str().unwrap_or_default(),
+                    )
+                };
                 route.validate(model)?;
                 self.opencode = ticket["interactive"]["mode"] == "user_operated";
                 self.route = route;
@@ -301,12 +310,19 @@ impl Draft {
     pub fn direct_available(&self) -> bool {
         self.startup.as_ref().is_ok_and(|v| v.direct)
     }
+    pub fn codex_available(&self) -> bool {
+        self.startup.as_ref().is_ok_and(|v| v.codex)
+    }
     pub fn choose_route(&mut self, route: Route) -> Res<()> {
+        if route == Route::Codex && !self.codex_available() {
+            return Err("This CLI does not advertise the reviewed Codex contract.".into());
+        }
         if route.direct() && !self.direct_available() {
             return Err("This CLI does not advertise the reviewed direct API contract.".into());
         }
         if self.route != route {
             self.route = route;
+            self.account.forget();
             self.opencode = false;
             self.model = if route == Route::Manual {
                 "operator".to_string()
@@ -317,6 +333,12 @@ impl Draft {
         Ok(())
     }
     pub fn selection(&self) -> Res<Selection> {
+        self.for_review(false)
+    }
+    pub fn for_review(&self, archive: bool) -> Res<Selection> {
+        if self.route == Route::Codex && !self.codex_available() {
+            return Err("Interactive Codex unavailable for this CLI.".into());
+        }
         if self.route.direct() && !self.direct_available() {
             return Err("Direct coding unavailable for the current CLI.".into());
         }
@@ -332,6 +354,13 @@ impl Draft {
             prompt: self.goal.split_whitespace().collect::<Vec<_>>().join(" "),
             engine: Engine {
                 binding,
+                client: if self.route != Route::Codex {
+                    None
+                } else if archive {
+                    Some(crate::job::codex::Client::Archived)
+                } else {
+                    Some(self.account.client()?)
+                },
                 provider: self.route.id().into(),
                 opencode: self.route == Route::Manual && self.opencode,
                 model: self.model.trim().to_owned(),

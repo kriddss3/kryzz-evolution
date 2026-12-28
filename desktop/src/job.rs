@@ -22,11 +22,13 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+#[path = "codex.rs"]
+pub mod codex;
 #[path = "direct.rs"]
 mod direct;
 pub use direct::{Dispatch, INTERRUPTED};
-pub const RUST_RELEASE: &str = "0.4.0-rust.4";
-pub const LINUX_PIN: &str = "bf6621486cc4e79f29da73a8ac72d0c35b81d4a9f3f286b8c4ea76631a496dae";
+pub const RUST_RELEASE: &str = "0.4.0-rust.5";
+pub const LINUX_PIN: &str = "849f0597462f03462feb901ed4571d014f5b82ecccb894f3021023e0983f1cb7";
 pub const STOPPED: &str =
     "Stop requested. The desktop will not retry or export. Inspect project status before resuming.";
 const DRIFT: &str =
@@ -100,6 +102,7 @@ pub struct Engine {
     pub provider: String,
     pub opencode: bool,
     pub model: String,
+    pub client: Option<codex::Client>,
 }
 impl Engine {
     pub fn destination(&self) -> Res<&'static str> {
@@ -108,7 +111,16 @@ impl Engine {
     pub fn direct(&self) -> bool {
         Route::parse(&self.provider).is_ok_and(Route::direct)
     }
+    pub fn codex(&self) -> bool {
+        self.provider == "codex"
+    }
+    pub fn proposal(&self) -> bool {
+        self.direct() || self.codex()
+    }
     pub fn label(&self) -> String {
+        if self.codex() {
+            return format!("Codex / ChatGPT / {}", self.model);
+        }
         if self.opencode {
             return format!("OpenCode handoff / {}", self.model);
         }
@@ -152,7 +164,14 @@ impl Selection {
             !self.engine.opencode || route == Route::Manual,
             "OpenCode handoff requires an explicit manual route.",
         )?;
-        if route.direct() {
+        check(
+            self.engine.codex() == self.engine.client.is_some(),
+            MISMATCH,
+        )?;
+        if let Some(client) = &self.engine.client {
+            client.outside(&self.root)?;
+        }
+        if route.direct() || route == Route::Codex {
             check(
                 binding.sha256 == crate::paired::approved_cli()?,
                 "Use the matched Rust release for direct work.",
@@ -175,6 +194,7 @@ pub struct Session {
     pub routes: Value,
     pub packet: String,
     pub authorization: Value,
+    pub release: Value,
     pub transport: String,
     pub proposal: Value,
     pub proposed_diff: String,
@@ -200,6 +220,9 @@ impl Review {
 }
 #[derive(Debug)]
 pub enum Action {
+    CodexStatus(Binding, codex::Native),
+    Handoff(Session, [bool; 4]),
+    ImportCodex(Session, codex::Reply),
     Send(Box<Dispatch>),
     ImportProposal(Session),
     Open(Selection),
@@ -215,6 +238,8 @@ pub enum Action {
 }
 #[derive(Clone, Debug)]
 pub enum ResultPage {
+    CodexStatus(codex::Status),
+    Released(Session),
     Frozen(Session),
     Validated(Session),
     Opened(Session),
@@ -249,6 +274,17 @@ impl Worker<'_> {
     pub fn run(&mut self, action: Action) -> Res<ResultPage> {
         self.checkpoint()?;
         match action {
+            Action::CodexStatus(binding, native) => {
+                self.note(
+                    0,
+                    "Checking the selected Codex CLI and sign-in method locally",
+                )?;
+                let status = native.status(&binding)?;
+                self.checkpoint()?;
+                Ok(ResultPage::CodexStatus(status))
+            }
+            Action::Handoff(s, grants) => s.handoff(self, grants).map(ResultPage::Released),
+            Action::ImportCodex(s, reply) => s.import_codex(self, reply).map(ResultPage::Validated),
             Action::Send(request) => request.run(self),
             Action::ImportProposal(mut s) => {
                 self.note(0, "Checking the proposal, one-use ticket and raw diff")?;
@@ -312,6 +348,9 @@ fn error(bytes: &[u8], operation: &str) -> String {
     // The CLI sanitizes Blocked messages. Never copy arbitrary stderr, model text or tracebacks.
     let text = String::from_utf8_lossy(bytes);
     let help=match operation{
+        "prepare"=>"Review the model, task size, selected sources and ChatGPT sign-in.",
+        "handoff"=>"Check the reviewed scope and that the same Codex client is still signed in. Nothing was sent.",
+        "import"=>"Use the open ticket and a single UTF-8 JSON answer or a complete tool-free JSONL stream before expiry.",
         "runtime"=>"Check Docker in Linux container mode and the trusted local Node 24 image. No image was pulled.",
         "native-runtime"=>"Check the pinned OpenCode 2.6.7 image and Docker quotas. Manual handoff is available.",
         "validate-reply"=>"Check the current ticket, full replacement text, final newlines and editable paths.",
@@ -358,13 +397,17 @@ impl Session {
             .stderr(Stdio::piped());
         Ok((c, image))
     }
-    pub(crate) fn invoke(
+    pub(crate) fn invoke(&self, args: &[&str], tick: impl FnMut() -> bool) -> Res<(i32, Vec<u8>)> {
+        let name = args.get(1).or(args.first()).copied().unwrap_or("command");
+        let (command, _image) = self.build_command(args)?;
+        self.execute(command, name, tick)
+    }
+    fn execute(
         &self,
-        args: &[&str],
+        mut command: Command,
+        name: &str,
         mut tick: impl FnMut() -> bool,
     ) -> Res<(i32, Vec<u8>)> {
-        let name = args.get(1).or(args.first()).copied().unwrap_or("command");
-        let (mut command, _image) = self.build_command(args)?;
         let mut child = command.spawn().map_err(|_| {
             "Could not start the approved CLI. Check its path, architecture and permissions."
         })?;
@@ -490,6 +533,7 @@ impl Session {
             routes: Value::Null,
             packet: String::new(),
             authorization: Value::Null,
+            release: Value::Null,
             transport: String::new(),
             proposal: Value::Null,
             proposed_diff: String::new(),
@@ -503,7 +547,11 @@ impl Session {
     fn open(scope: Selection, w: &mut Worker<'_>) -> Res<Self> {
         w.note(0, "Confirming Rust capabilities and file hashes")?;
         scope.verify()?;
-        crate::paired::discover(&scope.engine.binding, &scope.storage)?;
+        let info = crate::paired::discover(&scope.engine.binding, &scope.storage)?;
+        check(
+            !scope.engine.codex() || info.codex,
+            "The reviewed CLI does not advertise an interactive Codex route.",
+        )?;
         let storage = &scope.storage;
         owner::directory(storage.parent().ok_or(DRIFT)?)?;
         if !storage.try_exists().map_err(|_| DRIFT)? {
@@ -621,7 +669,11 @@ impl Session {
         if engine.opencode {
             args.push("--opencode");
         }
-        let receipt = self.project(&args)?;
+        let receipt = if engine.codex() {
+            self.prepare_codex()?
+        } else {
+            self.project(&args)?
+        };
         new_file(&self.path("ticket.json"), receipt.to_string().as_bytes())?;
         self.load_packet(&receipt)?;
         if w.checkpoint().is_err() {
@@ -651,12 +703,13 @@ impl Session {
             .push(json!(self.scope.prompt));
         let task = json!({"goal":self.scope.owner["goal"],"steps":steps,"tags":self.scope.owner["tags"],"editable":self.scope.owner["editable"]});
         check(
-            receipt["schema"] == "kryzz.project-prompt/v1"
-                && receipt["calls"] == 0
-                && (self.scope.engine.direct() || receipt["send_only"] == "request.json")
+            (self.scope.engine.codex()
+                || (receipt["schema"] == "kryzz.project-prompt/v1"
+                    && receipt["calls"] == 0
+                    && (self.scope.engine.direct() || receipt["send_only"] == "request.json")
+                    && receipt["public_sha256"] == json_hash(public.clone())
+                    && receipt["route"] == self.routes["build"]))
                 && receipt["request_sha256"] == digest(&self.packet)
-                && receipt["public_sha256"] == json_hash(public.clone())
-                && receipt["route"] == self.routes["build"]
                 && receipt["used"] == json!([])
                 && receipt["references"] == json!([])
                 && receipt["budget"]
@@ -673,7 +726,9 @@ impl Session {
                 && public["project_notes"] == json!([]),
             MISMATCH,
         )?;
-        if self.scope.engine.direct() {
+        if self.scope.engine.codex() {
+            self.load_codex(receipt, &public)?;
+        } else if self.scope.engine.direct() {
             self.load_transport(receipt, &public)?;
         } else {
             check(
@@ -690,7 +745,7 @@ impl Session {
     }
     fn validate_answer(&mut self, text: &str) -> Res<()> {
         check(
-            !Route::parse(&self.scope.engine.provider)?.direct(),
+            !self.scope.engine.proposal(),
             "Manual imports require an operator ticket.",
         )?;
         check(!self.ticket.is_empty(), "Issue a manual request first.")?;
@@ -725,7 +780,7 @@ impl Session {
         Ok(())
     }
     fn answer_path(&self) -> PathBuf {
-        if self.scope.engine.direct() {
+        if self.scope.engine.proposal() {
             return self.path("proposal/answer.json");
         }
         self.path(&format!("answer-{}.json", &digest(&self.answer)[..18]))
@@ -778,7 +833,7 @@ impl Session {
                     .is_some_and(|a| a.iter().any(|v| v == &self.ticket)),
             DRIFT,
         )?;
-        if self.scope.engine.direct() {
+        if self.scope.engine.proposal() {
             self.verify_proposal_bytes()?;
         }
         let plan = self.path("plan");
@@ -813,7 +868,11 @@ impl Session {
     fn reopen(scope: Selection, dir: PathBuf, w: &mut Worker<'_>) -> Res<Review> {
         w.note(1, "Checking the saved CLI verdict, ticket and source")?;
         scope.verify()?;
-        crate::paired::discover(&scope.engine.binding, &scope.storage)?;
+        let info = crate::paired::discover(&scope.engine.binding, &scope.storage)?;
+        check(
+            !scope.engine.codex() || info.codex,
+            "The reviewed CLI does not advertise an interactive Codex route.",
+        )?;
         check(
             dir.parent() == Some(scope.storage.as_path())
                 && dir
@@ -831,7 +890,11 @@ impl Session {
         s.validate_routes()?;
         s.unchanged()?;
         s.load_packet(&owner::metadata(&s.path("ticket.json"), 65536)?)?;
-        if s.scope.engine.direct() {
+        if s.scope.engine.codex() {
+            s.release = owner::metadata(&s.path("release.json"), 65536)?;
+            s.validate_release()?;
+        }
+        if s.scope.engine.proposal() {
             s.load_proposal_files(None)?;
         }
         let report = record(&s.path("review/report.json"))?;
@@ -966,7 +1029,9 @@ impl Review {
                 && r["manifest"] == s.scope.owner_hash()
                 && r["status"] == if passed { "checked" } else { "failed" }
                 && r["backend"]
-                    == if s.scope.engine.direct() {
+                    == if s.scope.engine.codex() {
+                        "codex"
+                    } else if s.scope.engine.direct() {
                         "direct"
                     } else {
                         "manual"
@@ -975,7 +1040,7 @@ impl Review {
                 && r["candidate"] == s.candidate,
             MISMATCH,
         )?;
-        if s.scope.engine.direct() {
+        if s.scope.engine.proposal() {
             s.verify_proposal_bytes()?;
             check(
                 s.proposed_diff == self.diff
@@ -983,7 +1048,7 @@ impl Review {
                     && s.proposal["candidate_sha256"] == r["candidate"]
                     && r["provider"] == s.scope.engine.provider
                     && r["model"] == s.scope.engine.model
-                    && r["calls"] == 1,
+                    && r["calls"] == u8::from(s.scope.engine.direct()),
                 MISMATCH,
             )?;
         }
@@ -1139,6 +1204,7 @@ mod tests {
             engine: Engine {
                 binding,
                 provider: "manual".into(),
+                client: None,
                 opencode: false,
                 model: "operator".into(),
             },
@@ -1317,7 +1383,7 @@ mod tests {
         assert_eq!(s.simple(&["status"]).unwrap()["stopped"], true);
     }
     #[test]
-    #[ignore = "requires official 0.4.0-rust.4 CLI"]
+    #[ignore = "requires official 0.4.0-rust.5 CLI"]
     fn malformed_replies_and_drift_are_blocked_before_grading() {
         let (_dir, scope) = setup();
         let s = frozen(scope.clone());

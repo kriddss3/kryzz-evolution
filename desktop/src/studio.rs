@@ -22,6 +22,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "codex_ui.rs"]
+mod codex_ui;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Page {
     Project,
@@ -67,6 +69,7 @@ pub struct Studio {
     restored: Option<PathBuf>,
     answer: String,
     import: String,
+    picker: codex_ui::Picker,
     target: String,
     patch: String,
     status: String,
@@ -301,6 +304,7 @@ impl Studio {
             restored: None,
             answer: String::new(),
             import: String::new(),
+            picker: Default::default(),
             target: String::new(),
             patch: String::new(),
             status: "Choose a project".into(),
@@ -339,6 +343,8 @@ impl Studio {
         self.restored = None;
         self.answer.clear();
         self.import.clear();
+        self.picker = Default::default();
+        self.draft.account.forget();
         self.patch.clear();
         self.target.clear();
         self.diagram = Signal {
@@ -358,6 +364,8 @@ impl Studio {
     fn engine_status(&self) -> &'static str {
         if self.draft.startup.is_err() {
             "CLI unavailable"
+        } else if self.draft.route == Route::Codex {
+            "Codex interactive"
         } else if !self.draft.direct_available() {
             "Manual handoff only"
         } else if self.draft.route.direct() {
@@ -378,7 +386,12 @@ impl Studio {
         let cancel = Arc::<AtomicBool>::default();
         let stop_allowed = !matches!(
             &a,
-            Action::Export(..) | Action::Restore(..) | Action::Save(..) | Action::Withdraw(..)
+            Action::Export(..)
+                | Action::Restore(..)
+                | Action::Save(..)
+                | Action::Withdraw(..)
+                | Action::Handoff(..)
+                | Action::ImportCodex(..)
         );
         self.pending = Some(Pending {
             events,
@@ -488,6 +501,16 @@ impl Studio {
     }
     fn accept(&mut self, out: ResultPage) {
         match out {
+            ResultPage::CodexStatus(observed) => {
+                self.status = format!("Codex   /   {}", observed.state);
+                self.draft.account.observed = Some(observed);
+                self.visit(Page::Builder);
+            }
+            ResultPage::Released(s) => {
+                self.status = "Packet ready   /   Awaiting reply".into();
+                self.session = Some(s);
+                self.visit(Page::Work);
+            }
             ResultPage::Frozen(s) => {
                 self.skills.switch(&s.scope.project);
                 self.skills.work_session = Some(s.clone());
@@ -502,7 +525,7 @@ impl Studio {
                 self.status = if self
                     .session
                     .as_ref()
-                    .is_some_and(|s| s.scope.engine.direct())
+                    .is_some_and(|s| s.scope.engine.proposal())
                 {
                     "Unverified proposal"
                 } else {
@@ -676,7 +699,9 @@ impl Studio {
             self.visit(Page::Builder)
         }
         if right_edge - route.right() > 158. {
-            let budget = if self.draft.route.direct() {
+            let budget = if self.draft.route == Route::Codex {
+                "External usage"
+            } else if self.draft.route.direct() {
                 "1 call limit"
             } else {
                 "0 model calls"
@@ -1052,7 +1077,7 @@ impl Studio {
                 && plan.parent().and_then(Path::parent) == Some(&d.home)
                 && action(ui, "Reopen completed review")
             {
-                let scope = d.selection()?;
+                let scope = d.for_review(true)?;
                 self.start(
                     ui.ctx(),
                     Action::Reopen(scope, plan.parent().unwrap().to_owned()),
@@ -1083,13 +1108,21 @@ impl Studio {
                 });
             }
             ui.separator();
+            if d.codex_available() {
+                if ui.button("Set up Codex / ChatGPT").clicked() {
+                    d.choose_route(Route::Codex)?;
+                    self.visit(Page::Builder);
+                    return Ok(());
+                }
+                hint(ui,"Sign in through the official Codex CLI. Review a packet, submit it yourself and import one answer.");
+            }
             if d.direct_available() {
                 hint(ui,"Manual and direct API proposals available. Provider connection untested. OpenCode automation and paid search are unavailable.");
             }
             hint(ui,"Verification requires Docker in Linux mode and a trusted Node 24 image. To reopen a verdict, select the original folder and saved session’s owner.json.");
             if let Ok(info) = &d.startup {
-                if info.legacy {
-                    hint(ui,"Earlier projects remain in .kryzz-evolution. This version uses separate storage and does not migrate SQLite.");
+                if info.legacy || d.home.file_name().is_some_and(|n| n == ".kryzz-native") {
+                    hint(ui,"Existing v0.3 projects stay in .kryzz-evolution. This workspace uses separate storage without SQLite migration.");
                 }
             }
             if let Err(reason) = &d.startup {
@@ -1282,7 +1315,15 @@ impl Studio {
                 next = Some(Page::Builder);
             }
         });
-        if d.route.direct() {
+        if d.route == Route::Codex {
+            artifact(ui, "CODEX   /   INTERACTIVE", &d.route.label(&d.model));
+            if d.account.client().is_err() && !locked {
+                hint(
+                    ui,
+                    "Choose Builder to confirm ChatGPT sign-in before preparing a snapshot.",
+                );
+            }
+        } else if d.route.direct() {
             artifact(
                 ui,
                 "DIRECT API   /   1 REQUEST LIMIT",
@@ -1426,7 +1467,10 @@ impl Studio {
             }
             key(ui, "INTERACTIVE   /   COPY AND IMPORT");
             ui.horizontal_wrapped(|ui| {
-                for route in Route::ALL.into_iter().filter(|r| !r.direct()) {
+                for route in Route::ALL
+                    .into_iter()
+                    .filter(|r| !r.direct() && (*r != Route::Codex || d.codex_available()))
+                {
                     ui.selectable_value(&mut chosen, route, route.title());
                 }
             });
@@ -1436,7 +1480,9 @@ impl Studio {
             }
             ui.add_space(3.);
             let label = ui.label(
-                RichText::new(if chosen.direct() {
+                RichText::new(if chosen == Route::Codex {
+                    "Exact model available in your Codex account"
+                } else if chosen.direct() {
                     "Exact provider model ID"
                 } else {
                     "External model or operator ID"
@@ -1450,7 +1496,9 @@ impl Studio {
             ui.add(
                 TextEdit::singleline(&mut model)
                     .id_salt(("selected-model", chosen))
-                    .hint_text(if chosen == Route::OpenRouter {
+                    .hint_text(if chosen == Route::Codex {
+                        "Example    gpt-5.4"
+                    } else if chosen == Route::OpenRouter {
                         "vendor/model"
                     } else {
                         "Model ID only"
@@ -1472,26 +1520,33 @@ impl Studio {
             Ok::<(), String>(())
         })
         .inner?;
-        panel(ui, |ui| {
-            key(ui, d.route.billing());
-            if d.route.direct() {
-                if let Ok(dest) = d.route.destination() {
-                    artifact(ui, "HTTPS ENDPOINT", dest);
+        if d.route == Route::Codex {
+            if let Some(a) = codex_ui::account(ui, d, locked)? {
+                self.start(ui.ctx(), a);
+                return Ok(());
+            }
+        } else {
+            panel(ui, |ui| {
+                key(ui, d.route.billing());
+                if d.route.direct() {
+                    if let Ok(dest) = d.route.destination() {
+                        artifact(ui, "HTTPS ENDPOINT", dest);
+                    }
+                    hint(ui,"Provider connection untested. One request, 60 seconds, 50,000 total tokens, 4,096 output. API billing is separate from subscriptions.");
+                    hint(ui,"Review the snapshot and confirm one paid request. Your provider sets the price. No automatic retries or fallback.");
+                    key_help(ui, d.route);
+                } else if d.opencode {
+                    hint(ui,"OpenCode is a manual transfer. Start your own trusted client with tools disabled. Its account terms and usage limits apply.");
+                } else if d.route == Route::Alibaba {
+                    hint(ui,"Transfer the request through a client permitted by your Alibaba Token Plan. Its terms apply.");
+                } else {
+                    hint(ui,"Copy the request to an operator and import their reply. An external client may charge you.");
                 }
-                hint(ui,"Provider connection untested. One request, 60 seconds, 50,000 total tokens, 4,096 output. API billing is separate from subscriptions.");
-                hint(ui,"Review the snapshot and confirm one paid request. Your provider sets the price. No automatic retries or fallback.");
-                key_help(ui, d.route);
-            } else if d.opencode {
-                hint(ui,"OpenCode is a manual transfer. Start your own trusted client with tools disabled. Its account terms and usage limits apply.");
-            } else if d.route == Route::Alibaba {
-                hint(ui,"Transfer the request through a client permitted by your Alibaba Token Plan. Its terms apply.");
-            } else {
-                hint(ui,"Copy the request to an operator and import their reply. An external client may charge you.");
-            }
-            if !available {
-                hint(ui,"Direct coding is unavailable with this CLI. No automatic provider was selected.");
-            }
-        });
+                if !available {
+                    hint(ui,"Direct coding is unavailable with this CLI. No automatic provider was selected.");
+                }
+            });
+        }
         key(ui, "INDEPENDENT VERIFIER   /   NO MODEL");
         ui.add_enabled_ui(!locked, |ui| {
             line(
@@ -1603,6 +1658,18 @@ impl Studio {
                 self.reset();
             }
             return Ok(());
+        } else if s.candidate.is_empty() && s.scope.engine.codex() {
+            if let Some(action) = codex_ui::session(
+                ui,
+                s,
+                &mut self.picker,
+                &mut self.answer,
+                &mut self.import,
+                &mut self.status,
+            )? {
+                self.sheet = Some(action);
+            }
+            return Ok(());
         } else if s.candidate.is_empty() && self.draft.route.direct() {
             let can_launch = self.draft.route.key_present();
             panel(ui, |ui| {
@@ -1711,7 +1778,33 @@ impl Studio {
                 return Ok(());
             }
         } else {
-            if s.scope.engine.direct() {
+            if s.scope.engine.codex() {
+                key(ui, "IMPORTED DIFF   /   UNVERIFIED");
+                hint(
+                    ui,
+                    &format!(
+                        "{}   /   Supplied by you. External usage and cost unknown.",
+                        s.scope.engine.label()
+                    ),
+                );
+                artifact(
+                    ui,
+                    "RETURNED FILE SHA-256",
+                    s.proposal["file_sha256"].as_str().unwrap_or_default(),
+                );
+                if !s.proposal["reported_usage"].is_null() {
+                    artifact(
+                        ui,
+                        "REPORTED USAGE   /   UNVERIFIED",
+                        &s.proposal["reported_usage"].to_string(),
+                    );
+                }
+                code(ui, "codex-diff", &s.proposed_diff, 205., true);
+                hint(
+                    ui,
+                    "Import validates the ticket and scope. Run independent checks before export.",
+                );
+            } else if s.scope.engine.direct() {
                 key(ui, "PROPOSED DIFF   /   UNVERIFIED");
                 hint(
                     ui,
@@ -1928,6 +2021,7 @@ impl Studio {
         ui.separator();
         key(ui, "RUST PROJECT RUNTIME");
         match &self.draft.startup {
+            Ok(v) if v.codex && v.direct => hint(ui,"Interactive Codex and direct API routes are available. Accounts, usage and live access are unverified. OpenCode automation and paid search are unavailable."),
             Ok(v) if v.direct => hint(ui,"Manual and direct API proposals available. Provider connection untested. OpenCode automation and paid search are unavailable."),
             Ok(_) => hint(ui, "Manual projects available. Direct API and OpenCode live runs unavailable."),
             Err(e) => hint(ui, e),
@@ -1990,6 +2084,8 @@ impl Studio {
         let result=Modal::new(Id::new("review-approval")).show(ctx,|ui|{
             ui.set_width((ctx.screen_rect().width()-64.).min(576.));
             let label=match a{
+                Action::Handoff(..)=>"Authorize local handoff",
+                Action::ImportCodex(..)=>"Import reviewed answer",
                 Action::Send(_) if self.draft.route.key_present()=>"Approve and send once",
                 Action::Send(_)=>"Show approved command",
                 Action::ImportProposal(_)=>"Load proposal",
@@ -1998,8 +2094,13 @@ impl Studio {
                 Action::Restore(..)=>"Confirm rollback",_=>return
             };
             title(ui,label);
-            ScrollArea::vertical().max_height((ctx.screen_rect().height()-215.).max(140.)).show(ui,|ui|{
+            // Keep the provider confirmation, three independent permissions and the action row in
+            // view even at the supported 700 x 590 minimum viewport.
+            let reserved = if matches!(a,Action::Handoff(..)){350.}else{215.};
+            ScrollArea::vertical().max_height((ctx.screen_rect().height()-reserved).max(140.)).show(ui,|ui|{
                 match a{
+                    Action::Handoff(s,_)=>codex_ui::approve(ui,s),
+                    Action::ImportCodex(s,r)=>codex_ui::inspect(ui,s,r),
                     Action::Send(dispatch)=>{
                         let s=&dispatch.session;
                         key(ui,"DIRECT API   /   BILLABLE");
@@ -2034,6 +2135,7 @@ impl Studio {
                         artifact(ui,"LOCAL IMAGE",grader);artifact(ui,"CANDIDATE SHA-256",&s.candidate);
                     }
                     Action::Withdraw(s)=>{
+                        if s.scope.engine.codex(){hint(ui,"Stop any external session in Codex yourself. This only cancels local import and approval.");}
                         artifact(ui,"TICKET",&s.ticket);hint(ui,"Invalidate this request. Copies already shared and provider charges cannot be recalled.");
                     }
                     Action::Export(r,p,pin)=>{
@@ -2048,7 +2150,7 @@ impl Studio {
                 }
             });
             ui.separator();
-            let allowed=if let Action::Send(dispatch)=a {
+            let allowed=if let Action::Handoff(_,grants)=a{codex_ui::grants(ui,grants)}else if let Action::Send(dispatch)=a {
                 let label="I approve sharing these files and paying for one request.";
                 ui.checkbox(&mut dispatch.understood,label);
                 dispatch.understood

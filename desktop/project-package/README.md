@@ -1,6 +1,6 @@
-# Private .4 project pair
+# Private .5 project pair
 
-Internal x86-64 integration tests only. The supplied Windows CLI is an unsigned
+Private x86-64 owner and integration testing only. The supplied Windows CLI is an unsigned
 cross-build check. This workflow stages a fresh private test pair.
 It also supports separate installer input for independent review. Keep the tests private. Do not replace an installation,
 edit PATH, migrate SQLite or copy existing state. Use no credentials during these checks. Manual projects use no service calls.
@@ -37,7 +37,7 @@ python3 -B stage.py "${win[@]}" --verify
 ```
 
 The tool checks both input CLI pins (executable and original inventory),
-the GUI digest and x64 format, and desktop Cargo version `0.4.0-rust.4`.
+the GUI digest and x64 format, and desktop Cargo version `0.4.0-rust.5`.
 It writes real copies of both executables plus the exact five-field
 `bin/kryzz-desktop.pair.json` for `kryzz.desktop-pair/v1`. The private portable pair has its own inventory.
 Only the two programs and the pairing file belong in `bin`.
@@ -51,6 +51,23 @@ Compare the pair, both hashes and inventory against that record. Verification
 rebuilds the expected bytes from the reviewed inputs and rejects extra files,
 changed bytes or linked staged files. A failed or incomplete stage is unusable.
 Choose a fresh directory for every attempt.
+
+## Windows owner smoke ZIP
+
+This optional **private owner test** keeps the installed v0.3 binaries, user PATH and both normal state locations intact. Do not publish it as an update. See [READ-ME-FIRST.txt](READ-ME-FIRST.txt) for local diagnostics, profile isolation, interactive Codex use and removal. Use a second, independent channel for the verified digest and command. Do not trust commands inside downloads. No command is bundled in the ZIP.
+
+Prepare the ZIP in a fresh private directory with the reviewed inputs above. The tool verifies executable pins, the complete core inventory, the GUI subsystem, license texts and exact sibling pair. It emits a separate single-line CMD instruction and the complete ZIP SHA-256. The ZIP has only two executables. The owner does not need Python or Rust.
+
+```bash
+python3 -B portable.py --core "$CORE_WINDOWS" --desktop "$GUI_WINDOWS" \
+  --desktop-sha256 "$GUI_WINDOWS_SHA256" --out "$private/owner"
+python3 -B test_portable.py --package "$private/owner" \
+  --expected "$REVIEWED_ZIP_SHA256" --pwsh "$POWERSHELL_7_ON_LINUX"
+```
+
+The owner opens CMD in the directory containing `Kryzz-Codex-rust5-x64.zip` and pastes the verified line from `Owner-test-CMD.txt`. It opens the archive for reading, verifies the expected SHA-256, extracts from the same stream into a fresh `%LOCALAPPDATA%\KryzzOwnerTest-<guid>` folder and runs `desktop --check`. It starts the app only with the expected sibling pair and matching version. It uses a test-only `.kryzz-native` beneath that new folder. Record the printed directory for reopening. The command does not download, run an installer, disable policy, select a provider or call an account. Windows binary signing and native testing are outstanding.
+
+`test_portable.py` validates the archive, parses both PowerShell payloads, tests a tampered ZIP and extracts twice in a disposable Linux profile. It executes no Windows binaries. Its POSIX substitute covers the profile location and stops before the CLI. Continue with real Windows checks below for an independent Windows acceptance record.
 
 ## Windows x64
 
@@ -72,7 +89,7 @@ retained **inventory** digest and use Windows PowerShell 5.1 or newer.
 .\smoke.ps1 -Tag win02 -ManifestSha256 $reviewed -Launch
 ```
 
-The script checks the inventory, CLI pin, direct and manual capabilities, isolated
+The script checks the inventory, CLI pin, Codex build route, interactive-only flags, direct and manual capabilities, isolated
 storage, closed selection and sibling launchability. The first command should
 create no state. Explicit launch uses a fresh `KryzzProjectState-<guid>`
 under Local AppData and prints its location. A PID confirms process creation

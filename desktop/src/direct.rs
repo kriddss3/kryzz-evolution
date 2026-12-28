@@ -293,15 +293,6 @@ impl Session {
     }
     fn check_proposal(&self, reply: &Value) -> Res<()> {
         let r = &self.proposal;
-        let turn = &r["turns"][0];
-        let input = turn["input_tokens"]
-            .as_u64()
-            .filter(|v| (1..=50000).contains(v))
-            .ok_or(MISMATCH)?;
-        let output = turn["output_tokens"]
-            .as_u64()
-            .filter(|v| (1..=4096).contains(v))
-            .ok_or(MISMATCH)?;
         let mut files = self.scope.files.clone();
         let mut changes = Vec::new();
         let editable = self.scope.owner["editable"].as_array().ok_or(MISMATCH)?;
@@ -317,6 +308,18 @@ impl Session {
         }
         changes.sort();
         let ah = json_hash(reply.clone());
+        if self.scope.engine.codex() {
+            return self.check_codex_proposal(reply, changes, files);
+        }
+        let turn = &r["turns"][0];
+        let input = turn["input_tokens"]
+            .as_u64()
+            .filter(|v| (1..=50000).contains(v))
+            .ok_or(MISMATCH)?;
+        let output = turn["output_tokens"]
+            .as_u64()
+            .filter(|v| (1..=4096).contains(v))
+            .ok_or(MISMATCH)?;
         let expected = json!({"schema":"kryzz.direct-proposal/v1","status":"unverified","ticket":self.ticket,
             "approved":false,"verified":false,"calls":1,"provider":self.scope.engine.provider,"model":self.scope.engine.model,
             "tokens":input+output,"cost_usd":null,"changes":changes,"answer_sha256":ah,
@@ -344,7 +347,7 @@ impl Session {
     }
     pub(super) fn load_proposal(&mut self, received: Option<&Value>) -> Res<()> {
         check(
-            self.scope.engine.direct() && !self.authorization.is_null(),
+            self.scope.engine.proposal() && !self.authorization.is_null(),
             MISMATCH,
         )?;
         self.load_proposal_files(received)?;

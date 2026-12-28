@@ -60,7 +60,7 @@ fn redirected(m: &Metadata) -> bool {
     m.is_symlink()
 }
 
-fn controls(s: &str) -> bool {
+pub(crate) fn controls(s: &str) -> bool {
     s.chars().any(|c| (c.is_control() && !matches!(c, '\n' | '\r' | '\t')) ||
         matches!(c,'\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2060}'..='\u{206f}'))
 }
@@ -367,7 +367,7 @@ pub fn browse(folder: &Path) -> Res<Vec<Entry>> {
 
 // Preview guard for obvious credentials, including JSON-decoded fields. The
 // native checker applies its own policy to the actual snapshot and reply.
-fn sensitive(text: &str, strict: bool) -> bool {
+pub(crate) fn sensitive(text: &str, strict: bool) -> bool {
     let lower = text.to_ascii_lowercase();
     if (lower.contains("-----begin ") && lower.contains("private key"))
         || [
@@ -517,6 +517,8 @@ fn sensitive(text: &str, strict: bool) -> bool {
                                 | "inputtokens"
                                 | "outputtokens"
                                 | "cachedinputtokens"
+                                | "cachewriteinputtokens"
+                                | "reasoningoutputtokens"
                                 | "maxtokens"
                                 | "modeltokens"
                                 | "skilltokens"

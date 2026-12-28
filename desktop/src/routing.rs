@@ -7,15 +7,17 @@ use std::{any::TypeId, ops::Range};
 pub enum Route {
     #[default]
     Manual,
+    Codex,
     Alibaba,
     OpenRouter,
     DeepSeek,
     OpenAi,
 }
 impl Route {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Manual,
         Self::Alibaba,
+        Self::Codex,
         Self::OpenRouter,
         Self::DeepSeek,
         Self::OpenAi,
@@ -30,6 +32,7 @@ impl Route {
     pub fn id(self) -> &'static str {
         match self {
             Self::Manual => "manual",
+            Self::Codex => "codex",
             Self::Alibaba => "alibaba",
             Self::OpenRouter => "openrouter",
             Self::DeepSeek => "deepseek",
@@ -39,6 +42,7 @@ impl Route {
     pub fn title(self) -> &'static str {
         match self {
             Self::Manual => "Manual handoff",
+            Self::Codex => "Codex / ChatGPT",
             Self::Alibaba => "Alibaba Token Plan",
             Self::OpenRouter => "OpenRouter",
             Self::DeepSeek => "DeepSeek",
@@ -47,7 +51,7 @@ impl Route {
     }
     pub fn key_name(self) -> Option<&'static str> {
         match self {
-            Self::Manual | Self::Alibaba => None,
+            Self::Manual | Self::Codex | Self::Alibaba => None,
             Self::OpenRouter => Some("OPENROUTER_API_KEY"),
             Self::DeepSeek => Some("DEEPSEEK_API_KEY"),
             Self::OpenAi => Some("OPENAI_API_KEY"),
@@ -71,6 +75,7 @@ impl Route {
     }
     pub fn billing(self) -> &'static str {
         match self {
+            Self::Codex => "ChatGPT quota or credits",
             Self::Manual => "Operator   /   No API charge",
             Self::Alibaba => "Interactive   /   Token Plan",
             _ => "Direct API   /   Billed by provider",
@@ -114,6 +119,17 @@ impl Route {
                     )
                 })
         };
+        if self == Self::Codex
+            && !(model.len() <= 48
+                && model.starts_with("gpt-")
+                && model.as_bytes().get(4).is_some_and(u8::is_ascii_digit)
+                && model.split(['.', '-', '_']).all(|part| {
+                    !part.is_empty() && part.bytes().all(|v| v.is_ascii_alphanumeric())
+                })
+                && exact(model))
+        {
+            return Err("Enter an exact gpt- model available in your signed-in Codex CLI.".into());
+        }
         if self == Self::OpenRouter {
             if !model.split_once('/').is_some_and(|(p, m)| {
                 !p.eq_ignore_ascii_case("openrouter")
