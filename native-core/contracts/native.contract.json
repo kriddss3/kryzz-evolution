@@ -1,0 +1,36 @@
+{
+  "schema":"kryzz.native-fixture/v1",
+  "service":"deepseek",
+  "model":"example",
+  "packet":{
+    "source":{"view.js":"export const count = 0;\n","help.js":"export const help = true;\n"},
+    "task":{"goal":"Set the initial count to one.","editable":["view.js"]},
+    "advice":[],"project_notes":[]
+  },
+  "completions":[
+    {
+      "model":"example",
+      "choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[
+        {"id":"action_1","type":"function","function":{"name":"write","arguments":"{\"path\":\"view.js\",\"content\":\"export const count = 1;\\n\"}"}}
+      ]}}],
+      "usage":{"prompt_tokens":300,"completion_tokens":30}
+    },
+    {
+      "model":"example",
+      "choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Updated the initial count."}}],
+      "usage":{"prompt_tokens":370,"completion_tokens":10}
+    }
+  ],
+  "event_kinds":["request","response","tool","request","response"],
+  "expected":{"ticket":"case","changes":[{"path":"view.js","content":"export const count = 1;\n"}]},
+  "rejected_calls":[
+    ["write",{"path":"../view.js","content":"a\n"}],
+    ["write",{"path":"help.js","content":"b\n"}],
+    ["read",{"path":"/etc/passwd"}],
+    ["read",{"path":"owner.json"}],
+    ["edit",{"path":"view.js","oldString":"count","newString":"total","filePath":"other.js"}],
+    ["shell",{"command":"pwd && pwd"}],
+    ["shell",{"command":"wc -l view.js","workdir":".."}],
+    ["subagent",{}],["websearch",{}],["opencode_worktree_remove",{}]
+  ]
+}

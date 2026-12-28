@@ -1,0 +1,19 @@
+{
+  "objective": "Find accessible navigation examples",
+  "search_queries": [
+    "accessible site navigation",
+    "keyboard menu patterns"
+  ],
+  "mode": "fast",
+  "advanced_settings": {
+    "max_results": 2,
+    "source_policy": {
+      "include_domains": [
+        "example.org"
+      ],
+      "exclude_domains": [
+        "bad.example.org"
+      ]
+    }
+  }
+}

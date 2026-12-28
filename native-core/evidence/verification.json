@@ -1,0 +1,121 @@
+{
+  "scope": "offline only, scripted model inputs, no account or model calls",
+  "platform": "x86_64-unknown-linux-gnu",
+  "rustc": "1.101.0",
+  "docker": "29.9.2",
+  "engine_sha256": "3828f7fca0df840babdd94fdb1bf87a33202f660c1ecd8156ecff1c04625e9ba",
+  "contracts": {
+    "CONTRACTS.md": "ecd9fb60f98b208ef131eb43eb546d48a3795389d593a12c707000acc41139e7",
+    "PARALLEL.md": "714c5ee74f862c1fdf7ed71ac6b5b3b72bb019f1e372c638ffc5a3d2790fe046",
+    "native.contract.json": "1fa2efc934e7efb1326100c5d60ca08a94dcf1f188da5ccc1835503cd07e2902",
+    "parallel.contract.json": "246bfcc14c8eaf0416c4dd637e90f31fccc88f8381cdba7e2ff8649f30673f16"
+  },
+  "replay": {
+    "status": "simulated_protocol",
+    "steps": 2,
+    "calls": 0,
+    "reply_matched": true
+  },
+  "workshop": {
+    "fixture": true,
+    "worker": "06fd677641797354ef724adadf256a4917c7cab38f7f102ae9d58800c40ce5b5",
+    "image": "sha256:4cb2abb2021c1bbdd8b10a20ae8afc57d49d2bef04758e703e538022513caa2d",
+    "cli": "opencode v2.6.7",
+    "cli_sha256": "e92f7128630d206bd32ae5a8e9adfed106b1c97082ffdc591e742ae6a396d34f",
+    "cgroup": false,
+    "steps": 6,
+    "tool_calls": 5,
+    "tool_errors": 0,
+    "calls": 0,
+    "config_sha256": "5d6e69f2b96e22a7fab861de1850a91dc378ecae8c55d3501dd044859c30a4c9",
+    "elapsed_ms": 3481,
+    "events": 21,
+    "trace_summary": [
+      {
+        "turn": 1,
+        "tool": "shell",
+        "target": "wc -l count.js",
+        "status": "completed"
+      },
+      {
+        "turn": 2,
+        "tool": "read",
+        "target": "count.js",
+        "status": "completed"
+      },
+      {
+        "turn": 3,
+        "tool": "edit",
+        "target": "count.js",
+        "status": "completed"
+      },
+      {
+        "turn": 4,
+        "tool": "write",
+        "target": "view.js",
+        "status": "completed"
+      },
+      {
+        "turn": 5,
+        "tool": "write",
+        "target": "index.html",
+        "status": "completed"
+      }
+    ],
+    "changed": [
+      "count.js",
+      "index.html",
+      "view.js"
+    ],
+    "diff_sha256": "f420c88f640fc5e8918d5368af9231db696556c5d2871dbc0bcb96c0c610f69f",
+    "grade": {
+      "checks": {
+        "announce": true,
+        "build": true,
+        "capacity": true,
+        "empty": true,
+        "event": true,
+        "existing": true,
+        "fraction": true,
+        "total": true
+      },
+      "manifest": "8f8936d9ec037276121624e0942c8e4d42a95262aaced9b2991c844cdaeb0cae",
+      "passed": true,
+      "runtime": "sha256:e5a09cb354424a6553b6ab6774a2d67fa516d6a735ea34f4dd2cf3d9cf912398",
+      "worker": "5e260e85ed88ed54d548262cad653f511ae9b75c0d9989ac1be7e78f5f90ddcb"
+    },
+    "approved": false
+  },
+  "negative_control": {
+    "input_sha256": "06529f6ed3a7b94e2039f6bf528e58debdc910d289193e578d61f9e34f47a5e2",
+    "passed": false,
+    "failed_checks": [
+      "capacity",
+      "total"
+    ],
+    "score": "6/8"
+  },
+  "cancellation_test": {
+    "trigger": "SIGTERM after first request event",
+    "exit": 130,
+    "candidate": false
+  },
+  "guard_test": {
+    "error": "live_requires_cgroup_v2",
+    "attempts": 0,
+    "candidate": false
+  },
+  "remote_calls": {
+    "model": 0,
+    "web": 0,
+    "images": 0
+  },
+  "tests": {
+    "host": 29,
+    "worker": 3,
+    "entry_point": 9,
+    "passed": 41,
+    "failed": 0,
+    "ignored": 0
+  }
+}
