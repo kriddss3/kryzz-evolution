@@ -2,6 +2,8 @@
 
 **[One-command Windows CLI + desktop install (preview)](INSTALL.md)**
 
+**[Rust.5 Windows pre-release one-command startup test](OWNER-TEST.md)** (does not replace the installed version).
+
 A local coding workbench that remembers useful changes. Freeze the source you want to change, ask a coding agent for a patch and check the result against requirements you own. A lesson becomes active only after a paired comparison and approval. Later requests retrieve relevant approved guidance. Model weights stay unchanged.
 
 **Version 0.4.0** supports small browser apps made of JavaScript modules, HTML, CSS and JSON, plus a bounded Python function workflow. The repository includes original synthetic examples. There are no runtime package dependencies, credentials, background jobs or automatic pushes.
