@@ -5,8 +5,8 @@ app route	Native	Persist and validate one role preset. Includes native builder c
 app routes	Native	Revalidate all saved roles. Defaults remain manual, rules and rules.
 app handoff	Native	Manual and interactive Alibaba packets and separate operator preset. One native audit save.
 app cycle	Subset	Manual handoff and local rules only. No native, live, advisory-model or research execution.
-app native-runtime	Blocked	Separate OpenCode image and quota proof unavailable.
-app native-demo	Blocked	No separate six-turn engine fixture linked.
+app native-runtime	Blocked	This command cannot bind a builder. The separate native probe adapter requires the reviewed Linux helper and a trusted image.
+app native-demo	Blocked	The six-turn Docker workshop is outside this CLI. Native replay is a separate synthetic two-turn helper operation.
 app events	Subset	Redacted manual stage and verdict events, offset cursor and cycle ID. No live engine turns or tool events.
 app runtime	Native	Validate and pin trusted local Linux Node 24 image, metadata, worker and resource proof.
 app plan	Native	Freeze explicitly selected files, checks, private owner digest, split guards and engine fingerprint.
@@ -25,11 +25,11 @@ app status	Native	Local pins, pending tickets, runs, proposals, pairs, active ve
 app skills	Native	Read approved active app advice and evidence IDs.
 app search	Native	Retrieve by comma-separated tags under the 1,800-byte escaped advice budget.
 app demo	Subset	Two graded patches, proposal, export and restore. Automated export only for the exact public workshop.
-research	Blocked	No Parallel web, image or dry-run implementation. Explicit failure without opening a project.
+research	Subset	Zero-call Parallel web and image dry runs through the exact Linux helper using --request FILE. No paid route, direct query flags or Windows helper.
 providers	Native	41 entries with exact ID, role, transport, search and new-service filters.
 demo	Native	Offline learning, protected regression rejection, fixture approval, fresh-process reuse and kiosk transfer.
-shell	Subset	Also the bare entry point. Native review offer, setup, help, routes, view and exit. Simplified prompting and quoting.
-desktop	Subset	Installed-file inspection with --check and optional --executable. Legacy marker inspection only. No launch.
+shell	Subset	Interactive startup with local review, project guidance, setup, help, routes, view and exit. Simplified prompting and quoting.
+desktop	Subset	Paired sibling launch and integrity check. A legacy or unpaired install is inspection-only. GUI behavior and Windows runtime unverified.
 status	Native	Native state path, summaries and recent audit entries.
 task	Subset	Pin exact suite bytes and evaluator. Strict supported task shapes.
 extract	Subset	Plain supported Python function text, simple module comments and initial docstring.

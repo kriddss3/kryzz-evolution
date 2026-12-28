@@ -67,14 +67,45 @@ fn load(root: &Path, name: &str) -> Result<(u64, Value)> {
     Ok((revision, d))
 }
 
+const LEGACY: &str = ".kryzz-evolution";
+const NATIVE: &str = ".kryzz-native";
+
+pub(crate) fn legacy_path(path: &Path) -> bool {
+    path.components()
+        .any(|c| c.as_os_str().eq_ignore_ascii_case(LEGACY))
+}
+
 pub fn home(base: Option<&Path>) -> Result<PathBuf> {
+    // An inherited legacy default must not divert a normal startup or the
+    // shared skill registry into a previous installation's state.
     let base = base
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("KRYZZ_HOME").map(PathBuf::from))
-        .or_else(|| std::env::home_dir().map(|p| p.join(".kryzz-native")))
+        .or_else(|| {
+            std::env::var_os("KRYZZ_HOME")
+                .map(PathBuf::from)
+                .filter(|p| !legacy_path(p))
+        })
+        .or_else(|| std::env::home_dir().map(|p| p.join(NATIVE)))
         .context("Set a private state root with --home.")?;
     safe_path(&base)?;
-    Ok(std::path::absolute(base)?)
+    let path = std::path::absolute(base)?;
+    safe_path(&path)?;
+    Ok(path)
+}
+
+/// A narrow installation hint. No enumeration, SQLite access or migration.
+pub fn storage(base: &Path) -> Value {
+    let user = std::env::home_dir();
+    let legacy = user.as_ref().map(|d| d.join(LEGACY));
+    let present = match legacy.as_ref().map(|d| d.symlink_metadata()) {
+        Some(Ok(m)) if m.is_dir() && !m.is_symlink() => "directory_present",
+        Some(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => "default_directory_not_found",
+        _ => "unknown",
+    };
+    let default = user.as_ref().is_some_and(|d| d.join(NATIVE) == base);
+    json!({"schema":"kryzz.storage/v1","native_home":if default {NATIVE}else{"custom"},
+        "legacy_home":LEGACY,"legacy_state":present,"sqlite_migration":false,
+        "live_coding":false,"manual_projects":true})
 }
 
 impl Project {

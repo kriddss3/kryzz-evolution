@@ -1,8 +1,14 @@
 # Kryzz Evolution · Rust CLI and learning core
 
-**0.4.0-rust.2 is an opt-in preview.** The native `kryzz` CLI and `kryzz_core` library manage projects, check a bounded function language, grade selected browser-app files in Docker and promote lessons only from verified evidence. The shared Rust skill manager handles local reference documents. The CLI has no Python runtime dependency. The first demo needs neither Docker nor a network connection.
+**0.4.0-rust.3 is an opt-in preview.** The native `kryzz` CLI and `kryzz_core` library manage projects, check a bounded function language, grade selected browser-app files in Docker and promote lessons only from verified evidence. The shared Rust skill manager handles local reference documents. The CLI has no Python runtime dependency. The first demo needs neither Docker nor a network connection.
 
-This package leaves existing installations and Python projects untouched. The separate OpenCode and Parallel engines are **blocked**, including their fixtures. Desktop launch is outside this package. Check the [command inventory and test results](VERIFICATION.md) before integrating it.
+**Manual projects are available. Live coding and paid search are unavailable.** Follow the [project workflow](docs/PROJECTS.md) to scope a real checkout, confirm the owner checks, prepare a prompt, grade an answer and export a reviewed copy. See the [desktop contract](docs/DESKTOP.md) for the matched launcher and [engine contract](docs/ENGINE_CONTRACT.md) for the optional verified Linux catalog, offline replay, sandbox probe and Parallel dry runs. The GUI and companion are separate artifacts. Check the [command inventory and results](VERIFICATION.md) before integrating.
+
+### Upgrading from 0.3
+
+Earlier projects remain in `~/.kryzz-evolution` or the previously selected root. The Rust default is `~/.kryzz-native`. On Windows these directories are under `%USERPROFILE%`. There is **no SQLite migration**. Keep the previous install for its project history. A new native project with the same ID has separate evidence and settings. An inherited `KRYZZ_HOME` pointing at the legacy default is skipped. Explicitly selecting the legacy default as an output or home is blocked. For a custom legacy location, choose a separate private native root with `--home`.
+
+Use `kryzz --json capabilities` and `kryzz --json storage` to check this build before opening a project. The second command checks for the old directory without opening SQLite or scanning its contents.
 
 ## Run the Linux archive
 
@@ -11,6 +17,8 @@ Extract the archive, enter its directory and use a private home. The executable 
 ```sh
 sha256sum -c MANIFEST.sha256
 ./kryzz --version
+./kryzz --json capabilities
+./kryzz --json storage
 ./kryzz demo
 ./kryzz -p studio library list --scope builtin
 ./kryzz -p studio shell
@@ -31,7 +39,7 @@ cargo build --release --locked --offline
 ./target/release/kryzz demo
 ```
 
-Use Rust 1.91 or later. For a static Linux release, install the `x86_64-unknown-linux-musl` target and use a matching C compiler and archiver. Pass `--target x86_64-unknown-linux-musl` to the release build. For Windows use the corresponding native Rust and C toolchains and run `.\target\release\kryzz.exe demo`. This preview was cross-checked for Windows but has no Windows runtime or installer verification.
+Use Rust 1.91 or later. For a static Linux release, install the `x86_64-unknown-linux-musl` target and use a matching C compiler and archiver. Pass `--target x86_64-unknown-linux-musl` to the release build. For Windows use the corresponding native Rust and C toolchains and run `.\target\release\kryzz.exe demo`. The x86-64 Windows CLI and test executables were cross-linked. Windows execution, GUI startup and installer verification remain outstanding.
 
 ## Inspect and approve a threshold rule
 
@@ -146,6 +154,8 @@ The terminal offers one local update review on an interactive launch. The defaul
 ./kryzz -p studio library make draft.json
 ```
 
+To import an existing local Markdown document, use `library drop-in PATH` with a directory containing `SKILL.md` or the file itself. Only that file is staged. Use the supported name and description front matter and inert prose. Scripts, assets and linked files are never included. Inspect the proposed body. Confirm its `approval` digest with `library approve DIGEST` before separately enabling the reviewed document. No startup action installs or enables a new document.
+
 Edit the draft locally. `library stage draft.json` proposes it. Inspect `library review all` and approve the exact review digest with `library approve DIGEST`. Approval leaves the document disabled. Use `library enable installed/ID --expect SHA256` with the current document hash from `library show installed/ID`. Disable, pin, unpin, rollback and removal also check the current hash. Dismissal checks the review digest. Put newer versions of existing imports in `HOME/skill-library/inbox/ID.json` under the chosen Kryzz home.
 
 Use repeatable `--skill builtin/plan` or `--skill installed/ID` only when intentionally exporting an enabled document. Function `run --backend manual` shares the `--skill-tokens` byte cap, up to 2,000. App `request` and `handoff` allow 8,192 escaped bytes including notices. References are inert data. Revalidating the issued packet binds the selected versions. Grade assisted app replies with `app check`. These runs cannot seed a learned lesson. `learned/KEY` and `learned/app/KEY` are read-only views of the native ledger. Library commands cannot promote, enable or roll them back.
@@ -154,11 +164,11 @@ Use repeatable `--skill builtin/plan` or `--skill installed/ID` only when intent
 
 See [provider planning](docs/PROVIDERS.md) and the [integration contract](docs/ENGINE_CONTRACT.md). The registry contains 41 v0.4 entries. The saved defaults remain a manual builder with offline advisory rules. Engine planning is offline and displays `execution: blocked` for every automatic route.
 
-Global options precede the command. Use `--home PATH -p NAME --json`. A completed call emits one JSON value on stdout. Exit 0 indicates success. Exit 1 carries verified failure or gate rejection. Exit 2 reports a block on stderr. Check the receipt and exit together. `--version` emits the bare version. The [schemas](schemas/) describe the public shapes. Only a checked ledger transition can grant approval.
+Global options precede the command. Use `--home PATH -p NAME --json`. A completed call emits one JSON value on stdout except for explicit `native replay --events`, which uses verified JSON Lines. Exit 0 indicates success. Exit 1 carries verified failure or gate rejection. Exit 2 reports a block on stderr. Check the receipt and exit together. `--version` emits the bare version. The [schemas](schemas/) describe the public shapes. Only a checked ledger transition can grant approval.
 
 ## State and trust
 
-* `--home` overrides `KRYZZ_HOME`, which overrides `~/.kryzz-native`. Native projects live under `project-NAME/`. The CLI refuses legacy SQLite projects and their sidecars before using the shared manager. Project data lives in `native-state.json`, a checksummed, unencrypted JSON snapshot capped at 32 MB. A short writer lock, revision check and atomic replacement protect saves. Use private local storage with project mode 0700 on Unix and a private ACL on Windows. Protect the trusted directory against concurrent replacement. Checksums detect drift but cannot authenticate a malicious administrator.
+* `--home` overrides a non-legacy `KRYZZ_HOME`, which overrides `~/.kryzz-native`. Native projects live under `project-NAME/`. The CLI refuses legacy SQLite projects and their sidecars before using the shared manager. Project data lives in `native-state.json`, a checksummed, unencrypted JSON snapshot capped at 32 MB. A short writer lock, revision check and atomic replacement protect saves. Use private local storage with project mode 0700 on Unix and a private ACL on Windows. Protect the trusted directory against concurrent replacement. Checksums detect drift but cannot authenticate a malicious administrator.
 * The engine fingerprint covers source, provider data, the shared skill code and catalog, Cargo configuration, compiler version and target. Keep older projects with their matching executable. A changed runtime requires fresh evidence. No automatic state conversion runs.
 * Function requests allow 1–48 invocations, 1–1,800 seconds, up to 500,000 model tokens and 16,384 prompt bytes. Offline arms use zero model tokens. Manual usage remains external. Validation must preserve protected tasks, credit a relevant change and avoid all losses. The final holdout is retired on disk before its first arm. Both split summaries and all evidence hashes are rechecked on approval.
 * The app grader trusts the administrator-selected image and local daemon. It uses an isolated Docker CLI configuration, no network or IPC, no mounts, a read-only root, no capabilities, no new privileges, seccomp and a fixed unprivileged entry point. Each observation proves resource limits inside the worker. Host-side checks retain expected answers. Link and behavioral calls run only inside disposable containers. Literal checks and comparisons run in Rust.

@@ -182,7 +182,7 @@ pub fn cycle(p: &mut Project, args: &Cycle) -> Result<Value> {
         let row = &p.data["apps"]["tickets"][&ticket];
         ensure!(row["manual_route"]==routes["build"] && row["backend"]=="manual" && row["state"]=="pending"
             && row["task"]==plan.owner.id && row["card"].is_null() && row["from_project"].is_null()
-            && row["library_keys"].is_null() && row["cycle"].is_null() && row["context"]==apps::context(p)?,
+            && row["library_keys"].is_null() && row.get("project_prompt").is_none() && row["cycle"].is_null() && row["context"]==apps::context(p)?,
             "Use an independent app handoff with the current route. Check reference-assisted replies with app check.");
         let pin = digest(&reply);
         plan.apply(reply, &ticket)?;

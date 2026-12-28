@@ -185,6 +185,10 @@ pub fn tags(v: &Value) -> Result<Vec<String>> {
 
 pub fn safe_path(path: &Path) -> Result<()> {
     ensure!(!path.as_os_str().is_empty(), "Empty path.");
+    ensure!(
+        !crate::project::legacy_path(path),
+        "Legacy projects stay in .kryzz-evolution. Select a separate native location."
+    );
     for c in path.components() {
         match c {
             Component::ParentDir => bail!("Use a path without parent traversal."),

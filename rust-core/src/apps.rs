@@ -2,7 +2,7 @@
 use crate::{
     clean, container, digest, dump, now, providers, read, sha, slug,
     snapshot::{self, Files, Plan, Reply, MAX_BYTES},
-    tags, uid, write_new, Project,
+    tags, uid, workspace, write_new, Project,
 };
 use anyhow::{bail, ensure, Context, Result};
 use clap::Subcommand;
@@ -137,13 +137,13 @@ pub fn dispatch(p: &mut Project, args: &SnapshotCmd) -> Result<Value> {
                 plan,
                 out,
                 card.as_deref(),
-                false,
+                Delivery::File,
                 from_project.as_deref(),
                 skill,
             )
         }
         SnapshotCmd::Handoff { plan, out, skill } => {
-            exchange_request(p, plan, out, None, true, None, skill)
+            exchange_request(p, plan, out, None, Delivery::Handoff, None, skill)
         }
         SnapshotCmd::ValidateReply { plan, answer } => validate_reply(p, plan, answer),
         SnapshotCmd::Runtime { image } => container::bind(p, image),
@@ -367,7 +367,36 @@ pub fn request(
     card: Option<&str>,
     handoff: bool,
 ) -> Result<Value> {
-    exchange_request(p, folder, out, card, handoff, None, &[])
+    exchange_request(
+        p,
+        folder,
+        out,
+        card,
+        if handoff {
+            Delivery::Handoff
+        } else {
+            Delivery::File
+        },
+        None,
+        &[],
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Delivery<'a> {
+    File,
+    Handoff,
+    Prompt(&'a workspace::Brief),
+}
+
+pub(crate) fn prompt(
+    p: &mut Project,
+    folder: &Path,
+    out: &Path,
+    keys: &[String],
+    brief: &workspace::Brief,
+) -> Result<Value> {
+    exchange_request(p, folder, out, None, Delivery::Prompt(brief), None, keys)
 }
 
 pub(crate) fn packet(
@@ -393,7 +422,7 @@ fn exchange_request(
     folder: &Path,
     out: &Path,
     card: Option<&str>,
-    handoff: bool,
+    delivery: Delivery<'_>,
     from: Option<&str>,
     keys: &[String],
 ) -> Result<Value> {
@@ -401,6 +430,7 @@ fn exchange_request(
     let plan = Plan::load_work(p, folder)?;
     let target = plan.destination(p, out)?;
     let m = &plan.owner;
+    let handoff = !matches!(delivery, Delivery::File);
     ensure!(
         card.is_none() || (!handoff && from.is_none() && keys.is_empty()),
         "Use reviewed cards alone in a manual request."
@@ -415,12 +445,19 @@ fn exchange_request(
     } else {
         active(p)?
     };
-    let (notes, hints) = match card {
-        Some(key) => (
+    let (notes, hints) = match (delivery, card) {
+        (Delivery::Prompt(brief), _) => {
+            ensure!(
+                workspace::bound(p, &plan)? == brief.limits["scope_sha256"],
+                "Project selection changed."
+            );
+            (json!([]), brief.advice.clone())
+        }
+        (_, Some(key)) => (
             json!([]),
             vec![crate::cards::brief(p, key, &json!(m.tags), 1800)?],
         ),
-        None => (p.data["notes"].clone(), pick(&skills, &m.tags)?),
+        (_, None) => (p.data["notes"].clone(), pick(&skills, &m.tags)?),
     };
     let ticket = uid("job");
     ensure!(
@@ -430,6 +467,15 @@ fn exchange_request(
     let profile = json!({"backend":"manual","model":"operator-selected","max_invocations":1,
                    "max_files":12,"max_changed_bytes":MAX_BYTES});
     let mut packet = packet(&plan, &ticket, &notes, &hints, &profile)?;
+    if let Delivery::Prompt(brief) = delivery {
+        packet["task"]["steps"]
+            .as_array_mut()
+            .context("Missing task steps.")?
+            .push(json!(brief.message));
+        packet["profile"]["max_changed_bytes"] = brief.limits["max_changed_bytes"].clone();
+        packet["profile"]["max_files"] = json!(m.editable.len());
+        ensure!(dump(&packet).len() <= 1_100_000, "Exchange too large.");
+    }
     if !keys.is_empty() {
         let entries = crate::library::context(p, keys, 8192)?;
         ensure!(!entries.is_empty(), "No approved library context.");
@@ -452,6 +498,9 @@ fn exchange_request(
         "used":used,"model":"operator-selected",
         "usage":{"input_tokens":null,"output_tokens":null,"cost_usd":null},"elapsed_ms":null
     });
+    if let Delivery::Prompt(brief) = delivery {
+        receipt["project_prompt"] = brief.limits.clone();
+    }
     if !keys.is_empty() {
         receipt["library_keys"] = json!(keys);
         receipt["library_sha256"] = json!(digest(&packet["library"]));
@@ -459,7 +508,7 @@ fn exchange_request(
     p.check()?;
     let mut encoded = serde_json::to_vec_pretty(&packet)?;
     encoded.push(b'\n');
-    let (result, preset) = if handoff {
+    let (mut result, preset) = if handoff {
         let route = &providers::routes(p)?["build"];
         let preset = providers::client_preset(route)?;
         receipt["manual_route"] = route.clone();
@@ -478,6 +527,15 @@ fn exchange_request(
         );
         (receipt.clone(), None)
     };
+    if let Delivery::Prompt(brief) = delivery {
+        result["schema"] = json!("kryzz.project-prompt/v1");
+        result["budget"] = brief.limits.clone();
+        result["request_sha256"] = json!(sha(&encoded));
+        result["public_sha256"] = receipt["public_sha256"].clone();
+        result["calls"] = json!(0);
+        result["references"] = json!(keys);
+        result["used"] = json!(used);
+    }
     p.data["apps"]["tickets"][&ticket] = receipt;
     p.save_with(
         if handoff {
@@ -542,6 +600,18 @@ fn preflight(
         );
     }
     let files = plan.apply(reply, ticket["id"].as_str().context("Missing ticket.")?)?;
+    if ticket.get("project_prompt").is_some() {
+        let (_, max_bytes) = workspace::verify(p, plan, ticket)?;
+        let changed: usize = plan
+            .changes(&files)
+            .iter()
+            .map(|name| files[name].len())
+            .sum();
+        ensure!(
+            changed <= max_bytes,
+            "Replacement files exceed the approved byte budget."
+        );
+    }
     Ok((ticket.clone(), files))
 }
 
@@ -647,10 +717,44 @@ pub fn check_bound(
     end: Instant,
     expected_ticket: Option<&str>,
 ) -> Result<Value> {
+    grade_answer(p, folder, answer, out, end, expected_ticket, false)
+}
+
+pub(crate) fn project_check(
+    p: &mut Project,
+    folder: &Path,
+    answer: &Path,
+    out: &Path,
+) -> Result<Value> {
+    grade_answer(p, folder, answer, out, deadline(), None, true)
+}
+
+fn grade_answer(
+    p: &mut Project,
+    folder: &Path,
+    answer: &Path,
+    out: &Path,
+    end: Instant,
+    expected_ticket: Option<&str>,
+    project: bool,
+) -> Result<Value> {
+    let start = Instant::now();
     p.check()?;
     let plan = Plan::load_work(p, folder)?;
     let target = plan.destination(p, out)?;
     let (ticket, files) = preflight(p, &plan, answer, expected_ticket)?;
+    ensure!(
+        project == ticket.get("project_prompt").is_some(),
+        "Use the check command that issued this workflow."
+    );
+    let end = if project {
+        let seconds = ticket["project_prompt"]["seconds"]
+            .as_u64()
+            .context("Missing time budget.")?;
+        end.min(start + Duration::from_secs(seconds))
+    } else {
+        end
+    };
     let key = ticket["id"].as_str().context("Missing ticket id.")?;
     let manifest = json!(plan.owner);
     let delta = diff(&plan, &files)?;
@@ -682,6 +786,10 @@ pub fn check_bound(
         confirmed.owner.id == plan.owner.id && confirmed.destination(p, out)? == target,
         "Plan changed during evaluation."
     );
+    if project {
+        workspace::verify(p, &confirmed, &ticket)?;
+        ensure!(Instant::now() < end, "Grading time budget reached.");
+    }
     p.data["apps"]["tickets"][key]["state"] = json!("checked");
     p.data["apps"]["runs"][&id] = row.clone();
     p.save_with("app-checked", &id, || {
@@ -699,6 +807,16 @@ pub fn check_bound(
 /// Export the exact passing tree after recomputing its digest and patch. The
 /// original checkout is never opened for writing or used as an export target.
 pub fn approve(p: &mut Project, folder: &Path, review: &Path, out: &Path) -> Result<Value> {
+    approve_review(p, folder, review, out, None)
+}
+
+pub(crate) fn approve_review(
+    p: &mut Project,
+    folder: &Path,
+    review: &Path,
+    out: &Path,
+    expected: Option<&str>,
+) -> Result<Value> {
     p.check()?;
     let plan = Plan::load_work(p, folder)?;
     let review = snapshot::local(review)?;
@@ -728,6 +846,14 @@ pub fn approve(p: &mut Project, folder: &Path, review: &Path, out: &Path) -> Res
             && row["signals"] == json!(signals(p, &manifest, row)?),
         "Review does not match the checked ticket."
     );
+    ensure!(
+        expected.is_some() == ticket.get("project_prompt").is_some(),
+        "Use project approve with the reviewed diff hash for project tickets."
+    );
+    if let Some(hash) = expected {
+        workspace::verify(p, &plan, ticket)?;
+        ensure!(row["diff"] == hash, "Confirm the exact reviewed diff hash.");
+    }
     let files = plan.review_files(&review.join("candidate"))?;
     let changed = plan.changes(&files);
     let delta = diff(&plan, &files)?;
@@ -793,6 +919,7 @@ pub fn propose(p: &mut Project, run: &str, lesson: Option<&str>) -> Result<Value
             && ticket["card"].is_null()
             && ticket["from_project"].is_null()
             && ticket.get("library_keys").is_none()
+            && ticket.get("project_prompt").is_none()
             && row["context"] == current
             && ticket["state"] == "checked"
             && matches!(

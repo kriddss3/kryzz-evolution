@@ -89,7 +89,7 @@ fn paths(names: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn safe_text(text: &str, limit: usize) -> Result<()> {
+pub(crate) fn safe_text(text: &str, limit: usize) -> Result<()> {
     clean(text, limit, false)?;
     ensure!(
         !EXTRA_SECRET.is_match(text),
@@ -476,6 +476,107 @@ pub(crate) fn verify_workshop(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// One read of the allowlisted files and private acceptance rules. Showing a
+/// scope and freezing a plan use the same checks, including cross-split pins.
+pub(crate) struct Origin {
+    pub owner: PathBuf,
+    pub source: PathBuf,
+    pub spec: Owner,
+    files: Files,
+    pub pin: Value,
+}
+
+impl Origin {
+    pub fn inspect(project: &Project, owner: &Path, source: &Path) -> Result<Self> {
+        let source = local(source)?;
+        let state = local(&project.root)?;
+        outside(&source, &state)?;
+        outside(&state, &source)?;
+        let owner = local(owner)?;
+        let spec = Owner::load(&owner)?;
+        let files = read_tree(&source, &spec.files, false)?;
+        let private = normalized(&owner)?;
+        for name in files.keys() {
+            ensure!(
+                normalized(&source.join(name))? != private,
+                "The owner manifest cannot be a public source file."
+            );
+        }
+        let manifest = json!(spec);
+        ensure!(
+            dump(&manifest).len() < OWNER_LIMIT,
+            "Canonical owner data is too large."
+        );
+        let pin = json!({"owner":digest(&manifest), "source":digest(&files), "engine":engine_id(),
+            "split":spec.split, "root_guard":sha(normalized(&source)?)});
+        let prior = &project.data["apps"]["plans"][&spec.id];
+        ensure!(
+            prior.is_null() || *prior == pin,
+            "This task id is pinned to a different snapshot."
+        );
+        for mark in spec.fingerprints(&files) {
+            let prior = &project.data["apps"]["split_pins"][&mark];
+            ensure!(
+                prior.is_null() || *prior == spec.split,
+                "A frozen task or case crosses splits."
+            );
+        }
+        Ok(Self {
+            owner,
+            source,
+            spec,
+            files,
+            pin,
+        })
+    }
+
+    pub fn summary(&self) -> Value {
+        let m = &self.spec;
+        let protected = m
+            .checks
+            .iter()
+            .filter(|c| match c {
+                Check::Call { protected, .. } => *protected,
+                Check::Contains(lit) | Check::Absent(lit) => lit.protected,
+            })
+            .count();
+        json!({"id":m.id,"goal":m.goal,"steps":m.steps,"files":m.files,"editable":m.editable,
+            "tags":m.tags,"checks":m.checks.len(),"protected":protected,
+            "source_bytes":self.files.values().map(String::len).sum::<usize>(),
+            "owner_sha256":self.pin["owner"],"source_sha256":self.pin["source"],
+            "scope_sha256":digest(&self.pin)})
+    }
+
+    /// Consume exactly the data presented by inspect, without reopening the
+    /// source or owner between checking the operator's digest and freezing.
+    pub fn freeze(self, project: &mut Project, out: &Path) -> Result<Value> {
+        project.check()?;
+        let target = new_destination(out, project)?;
+        outside(&target, &self.source)?;
+        let m = self.spec;
+        let encoded = dump(&json!(m));
+        let data = &mut project.data["apps"];
+        for mark in m.fingerprints(&self.files) {
+            data["split_pins"][mark] = json!(m.split);
+        }
+        data["plans"][&m.id] = self.pin.clone();
+        project.save_with("app-frozen", &m.id, || {
+            fresh(&target)?;
+            write_new(
+                &target.join("owner.json"),
+                format!("{encoded}\n").as_bytes(),
+            )?;
+            write_tree(&target.join("source"), &self.files)
+        })?;
+        let mut receipt = self.pin;
+        receipt["id"] = json!(m.id);
+        receipt["steps"] = json!(m.steps);
+        receipt["files"] = json!(self.files.len());
+        receipt["editable"] = json!(m.editable);
+        Ok(receipt)
+    }
+}
+
 pub(crate) fn freeze(
     project: &mut Project,
     owner: &Path,
@@ -483,63 +584,7 @@ pub(crate) fn freeze(
     out: &Path,
 ) -> Result<Value> {
     project.check()?;
-    let source = local(source)?;
-    let state = local(&project.root)?;
-    outside(&source, &state)?;
-    outside(&state, &source)?;
-    let target = new_destination(out, project)?;
-    outside(&target, &source)?;
-    let owner = local(owner)?;
-    let m = Owner::load(&owner)?;
-    let files = read_tree(&source, &m.files, false)?;
-    let private = normalized(&owner)?;
-    for name in files.keys() {
-        ensure!(
-            normalized(&source.join(name))? != private,
-            "The owner manifest cannot be a public source file."
-        );
-    }
-    let manifest = json!(m);
-    let encoded = dump(&manifest);
-    ensure!(
-        encoded.len() < OWNER_LIMIT,
-        "Canonical owner data is too large."
-    );
-    let pin = json!({"owner":digest(&manifest), "source":digest(&files), "engine":engine_id(),
-        "split":m.split, "root_guard":sha(normalized(&source)?)});
-    let prior = &project.data["apps"]["plans"][&m.id];
-    ensure!(
-        prior.is_null() || *prior == pin,
-        "This task id is pinned to a different snapshot."
-    );
-    let marks = m.fingerprints(&files);
-    for mark in &marks {
-        let prior = &project.data["apps"]["split_pins"][mark];
-        ensure!(
-            prior.is_null() || *prior == m.split,
-            "A frozen task or case crosses splits."
-        );
-    }
-    project.check()?;
-    let data = &mut project.data["apps"];
-    for mark in marks {
-        data["split_pins"][mark] = json!(m.split);
-    }
-    data["plans"][&m.id] = pin.clone();
-    project.save_with("app-frozen", &m.id, || {
-        fresh(&target)?;
-        write_new(
-            &target.join("owner.json"),
-            format!("{encoded}\n").as_bytes(),
-        )?;
-        write_tree(&target.join("source"), &files)
-    })?;
-    let mut receipt = pin;
-    receipt["id"] = json!(m.id);
-    receipt["steps"] = json!(m.steps);
-    receipt["files"] = json!(files.len());
-    receipt["editable"] = json!(m.editable);
-    Ok(receipt)
+    Origin::inspect(project, owner, source)?.freeze(project, out)
 }
 
 pub(crate) struct Plan {

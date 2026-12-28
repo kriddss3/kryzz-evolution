@@ -371,7 +371,7 @@ dependencies = [
 
 [[package]]
 name = "kryzz-core"
-version = "0.4.0-rust.2"
+version = "0.4.0-rust.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -379,6 +379,7 @@ dependencies = [
  "getrandom 0.3.4",
  "kryzz-skills",
  "regex",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

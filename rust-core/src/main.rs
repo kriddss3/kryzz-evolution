@@ -5,27 +5,23 @@ use anyhow::{bail, ensure, Context, Result};
 use clap::{error::ErrorKind, Args, Parser, Subcommand};
 use kryzz_core::{
     apps::{self, SnapshotCmd},
-    cards, engine, evaluator, exchange, flow, gate, home, learning, library,
+    cards, companion, desktop, engine, evaluator, exchange, flow, gate, home, learning, library,
     providers::{self, Filter, RouteArgs},
-    read, references, safe_path, slug,
+    references, safe_path, slug,
     suite::Suite,
     uid,
     work::{self, Budget, Output},
-    Project,
+    workspace, Project,
 };
 use serde_json::{json, Value};
-use std::{
-    ffi::OsString,
-    path::{Path, PathBuf},
-    process::ExitCode,
-};
+use std::{ffi::OsString, path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
 #[command(
     name = "kryzz",
     version,
     about = "Kryzz Evolution • offline Rust workbench",
-    after_help = "Start with kryzz demo or kryzz -p studio status. App grading needs a trusted local Docker image. Live model and research calls are blocked."
+    after_help = "Start with kryzz -p studio project open OWNER.json SOURCE or kryzz demo. App grading needs a trusted local Docker image. Live model and research calls are blocked."
 )]
 struct Cli {
     /// Private native state root. Defaults to KRYZZ_HOME or ~/.kryzz-native.
@@ -42,11 +38,19 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Cmd {
-    /// Reserved for the separate Parallel engine. All research modes are blocked.
-    Research {
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, hide = true)]
-        args: Vec<OsString>,
+    /// Report compiled features without consulting any home or launching a process.
+    Capabilities,
+    /// Report storage separation and legacy directory presence without opening SQLite.
+    Storage,
+    /// Open, plan, prompt and review changes to a scoped local browser project.
+    Project {
+        #[command(subcommand)]
+        action: workspace::Action,
     },
+    /// Check the separately pinned Rust engine and replay its offline protocol.
+    Native(companion::Native),
+    /// Preview a public Parallel web or image query offline. Requires --dry-run.
+    Research(companion::Research),
     /// Review local reference documents and inspect gated project skills.
     Library(library::LibraryArgs),
     /// Freeze a browser app, exchange manual packets or inspect provider settings.
@@ -60,7 +64,7 @@ enum Cmd {
     Demo,
     /// Open an interactive project terminal.
     Shell,
-    /// Check the optional Rust desktop installation. Launch is disabled.
+    /// Check or launch a matched, locally installed Rust desktop.
     Desktop {
         #[arg(long)]
         check: bool,
@@ -276,8 +280,11 @@ fn status(p: &Project) -> Result<Value> {
 
 fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
     match cmd {
-        Cmd::Research { .. }
-        | Cmd::App {
+        Cmd::Capabilities => return Ok(workspace::capabilities()),
+        Cmd::Storage => return Ok(kryzz_core::storage(&home(cli.home.as_deref())?)),
+        Cmd::Native(args) => return companion::native(args, cli.json),
+        Cmd::Research(args) => return companion::research(args),
+        Cmd::App {
             action: App::NativeRuntime { .. } | App::NativeDemo { .. },
         } => bail!(flow::BLOCKED),
         Cmd::Providers(args)
@@ -288,7 +295,10 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
             return Ok(json!({"source":evaluator::excerpt(&work::module(file)?.1,function)?}))
         }
         Cmd::Desktop { check, executable } => {
-            return terminal::desktop(*check, executable.as_deref())
+            let base = home(cli.home.as_deref())?;
+            let project = cli.project.as_deref().unwrap_or("local");
+            slug(project)?;
+            return desktop::launch(*check, executable.as_deref(), &base, project);
         }
         _ => {}
     }
@@ -305,7 +315,16 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
         .as_deref()
         .context("Choose a project with --project NAME before the command.")?;
     slug(name)?;
-    if let Cmd::App {
+    if let Cmd::Project {
+        action: workspace::Action::Status,
+    } = cmd
+    {
+        return workspace::status(Project::open_read(&base, name)?.as_ref(), name);
+    }
+    if let Cmd::Project {
+        action: workspace::Action::Open { source, .. },
+    }
+    | Cmd::App {
         action:
             App::Snapshot(
                 SnapshotCmd::Plan { source, .. }
@@ -354,6 +373,7 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
             App::NativeRuntime { .. } | App::NativeDemo { .. } => unreachable!(),
             App::Snapshot(args) => apps::dispatch(&mut p, args),
         },
+        Cmd::Project { action } => workspace::dispatch(&mut p, action),
         Cmd::Status => status(&p),
         Cmd::Task { suite } => {
             let suite = Suite::register(&mut p, suite, true)?;

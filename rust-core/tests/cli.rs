@@ -434,7 +434,7 @@ fn status_panel_enforces_bounds_and_json_returns_one_snapshot() {
     assert_eq!(v["project"], "lab");
 }
 #[test]
-fn desktop_check_observes_metadata_only_and_launch_is_disabled() {
+fn legacy_desktop_is_inspectable_and_cannot_launch() {
     let d = tempfile::tempdir().unwrap();
     let exe = d
         .path()

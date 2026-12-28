@@ -60,60 +60,9 @@ pub(super) fn panel(cli: &Cli, cmd: &Cmd, watch: u64, width: usize, ascii: bool)
     Ok(())
 }
 
-pub(super) fn desktop(check: bool, executable: Option<&Path>) -> Result<Value> {
-    ensure!(
-        check,
-        "Use desktop --check. Launch is disabled in the staged core."
-    );
-    let target = match executable {
-        Some(path) => path.to_owned(),
-        None => {
-            #[cfg(windows)]
-            let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-            #[cfg(not(windows))]
-            let base = std::env::home_dir().map(|p| p.join(".local/share"));
-            base.context("Missing user installation directory.")?
-                .join("KryzzEvolution/bin")
-                .join(format!("kryzz-desktop{}", std::env::consts::EXE_SUFFIX))
-        }
-    };
-    safe_path(&target)?;
-    ensure!(
-        target.is_absolute()
-            && target.file_name().and_then(|s| s.to_str())
-                == Some(&format!("kryzz-desktop{}", std::env::consts::EXE_SUFFIX))
-            && target.is_file(),
-        "Choose an installed, absolute desktop path."
-    );
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        ensure!(
-            target.metadata()?.permissions().mode() & 0o111 != 0,
-            "Desktop file is not runnable."
-        );
-    }
-    let marker = target.with_file_name("kryzz-desktop.version");
-    safe_path(&marker)?;
-    let version = if marker.try_exists()? {
-        let v = String::from_utf8(read(&marker, 32)?)?.trim().to_owned();
-        ensure!(
-            v.strip_prefix("0.3.")
-                .is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit())),
-            "Incompatible desktop version."
-        );
-        Some(v)
-    } else {
-        None
-    };
-    Ok(
-        json!({"location":if executable.is_some(){"explicit"}else{"user"},"cli_version":env!("CARGO_PKG_VERSION"),"desktop_version":version,"state":"installed"}),
-    )
-}
-
 pub(super) fn render(cmd: &Cmd, r: &Value, as_json: bool) -> Result<()> {
     if as_json {
-        println!("{}", serde_json::to_string(r)?);
+        writeln!(io::stdout().lock(), "{}", serde_json::to_string(r)?)?;
         return Ok(());
     }
     let text = |k: &str| r[k].as_str().unwrap_or("");
@@ -281,11 +230,19 @@ pub(super) fn shell(cli: Cli) -> Result<u8> {
         argv.extend(args.into_iter().map(OsString::from));
         report(execute(argv, false));
     };
-    println!("Kryzz Evolution   •   Offline Rust core   •   ? for commands");
+    println!(
+        "Kryzz Evolution   •   Manual projects   •   Live coding unavailable   •   ? for commands"
+    );
+    let storage = kryzz_core::storage(&home);
+    if storage["legacy_state"] == "directory_present" {
+        println!("Earlier projects remain in .kryzz-evolution. This Rust build uses separate state and has no SQLite migration.");
+    }
     if library::startup(&home, project).is_err() {
         eprintln!("Skill review unavailable. Use library list to inspect the local registry.");
     }
     send(vec!["status".into()]);
+    println!("Open a local project with project open OWNER.json SOURCE");
+    println!("Use project --help for review and export, or library list to select skills.");
     loop {
         let line = prompt(project)?;
         match line.as_str() {

@@ -110,7 +110,7 @@ impl Drop for Running {
     }
 }
 
-fn transport(
+pub(crate) fn transport(
     p: Option<&Project>,
     mut command: Command,
     input: Vec<u8>,

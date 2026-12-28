@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz scoped browser project selection, plan and manual prompt",
+  "description": "Local operator receipts. Check uses app-review.schema.json. Never send these receipts or owner checks as a model prompt.",
+  "oneOf": [
+    {
+      "type":"object","additionalProperties":false,
+      "required":["schema","project","state"],
+      "properties":{"schema":{"const":"kryzz.project/v1"},"project":{"$ref":"#/$defs/id"},"state":{"const":"closed"}}
+    },
+    {
+      "type":"object","additionalProperties":false,
+      "required":["schema","project","state","id","build","checks","protected","editable","files","goal","steps","tags","source_bytes","source_sha256","owner_sha256","scope_sha256","stopped","runtime_pinned"],
+      "properties":{
+        "schema":{"const":"kryzz.project/v1"},"project":{"$ref":"#/$defs/id"},"id":{"$ref":"#/$defs/id"},
+        "state":{"enum":["open","planned"]},"build":{"$ref":"route.schema.json"},
+        "checks":{"type":"integer","minimum":2,"maximum":24},"protected":{"type":"integer","minimum":1,"maximum":23},
+        "editable":{"$ref":"#/$defs/files","maxItems":12},"files":{"$ref":"#/$defs/files"},
+        "goal":{"type":"string","minLength":1,"maxLength":1600},
+        "steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","minLength":1,"maxLength":360}},
+        "tags":{"type":"array","minItems":1,"maxItems":10,"items":{"$ref":"#/$defs/id"}},
+        "source_bytes":{"type":"integer","minimum":1,"maximum":196608},
+        "source_sha256":{"$ref":"#/$defs/hash"},"owner_sha256":{"$ref":"#/$defs/hash"},"scope_sha256":{"$ref":"#/$defs/hash"},
+        "stopped":{"type":"boolean"},"runtime_pinned":{"type":"boolean"}
+      }
+    },
+    {
+      "type":"object","additionalProperties":false,
+      "required":["schema","id","send_only","route","request_sha256","public_sha256","calls","references","used","budget"],
+      "properties":{
+        "schema":{"const":"kryzz.project-prompt/v1"},"id":{"$ref":"#/$defs/job"},
+        "send_only":{"const":"request.json"},"calls":{"const":0},
+        "request_sha256":{"$ref":"#/$defs/hash"},"public_sha256":{"$ref":"#/$defs/hash"},
+        "route":{"$ref":"route.schema.json","properties":{"role":{"const":"build"},"provider":{"enum":["manual","alibaba"]}}},
+        "used":{"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}@[1-9][0-9]*$"}},
+        "references":{"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^(builtin|installed)/[a-z0-9][a-z0-9._-]{0,47}$"}},
+        "budget":{
+          "type":"object","additionalProperties":false,
+          "required":["max_calls","seconds","max_changed_bytes","prompt_sha256","scope_sha256","routes_sha256"],
+          "properties":{
+            "max_calls":{"const":0},"seconds":{"type":"integer","minimum":1,"maximum":180},
+            "max_changed_bytes":{"type":"integer","minimum":1,"maximum":196608},
+            "prompt_sha256":{"$ref":"#/$defs/hash"},"scope_sha256":{"$ref":"#/$defs/hash"},"routes_sha256":{"$ref":"#/$defs/hash"}
+          }
+        }
+      }
+    },
+    {
+      "type":"object","additionalProperties":false,"required":["id","state"],
+      "properties":{"id":{"$ref":"#/$defs/job"},"state":{"const":"cancelled"}}
+    }
+  ],
+  "$defs":{
+    "hash":{"type":"string","minLength":64,"maxLength":64,"pattern":"^[0-9a-f]{64}$"},
+    "id":{"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}$"},
+    "job":{"type":"string","pattern":"^job-[0-9a-f]{10}$"},
+    "files":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":170}}
+  }
+}

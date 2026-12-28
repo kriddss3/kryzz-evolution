@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz desktop pair",
+  "description": "Install kryzz-desktop.pair.json beside both executables. The CLI also checks file locations, permissions and both binary digests. This manifest does not authenticate the installer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "cli_version", "desktop_version", "cli_sha256", "desktop_sha256"],
+  "properties": {
+    "schema": { "const": "kryzz.desktop-pair/v1" },
+    "cli_version": { "const": "0.4.0-rust.3" },
+    "desktop_version": {
+      "type": "string",
+      "pattern": "^0\\.4\\.(?:0|[1-9][0-9]*)(?:-rust\\.(?:0|[1-9][0-9]*))?$",
+      "not": { "pattern": "[^0-9.rust-]" }
+    },
+    "cli_sha256": { "$ref": "#/$defs/sha256" },
+    "desktop_sha256": { "$ref": "#/$defs/sha256" }
+  },
+  "$defs": {
+    "sha256": {
+      "description": "Raw SHA-256 digest of the installed executable, in lowercase hexadecimal.",
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

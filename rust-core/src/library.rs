@@ -1,6 +1,6 @@
 //! Native skill-manager adapter. Only local reference documents can be changed
 //! through this interface. Learned records are a view of the project ledger.
-use crate::{clean, digest, dump, read, safe_path, slug, write_new, Project};
+use crate::{clean, digest, dump, read, safe_path, sha, slug, write_new, Project};
 use anyhow::{bail, ensure, Context, Result};
 use clap::{Args, Subcommand, ValueEnum};
 use kryzz_skills::{Action, Change, Draft, Library, Record, Skill, Snapshot, SCHEMA};
@@ -71,6 +71,11 @@ enum Command {
     Make { file: PathBuf },
     /// Propose a local JSON or simple Markdown document.
     Stage { file: PathBuf },
+    /// Stage only a local SKILL.md or PATH/SKILL.md and show it for review.
+    ///
+    /// Use simple front matter with name and description, followed by inert
+    /// prose. No sibling files are loaded. Approval and enablement are separate.
+    DropIn { path: PathBuf },
     /// Scan local updates. Online settings also permit public GitHub metadata checks.
     Check,
     /// Show or set metadata consent. No request is made by this command.
@@ -120,15 +125,8 @@ fn check_text(id: &str, title: &str, summary: &str, license: &str, body: &str) -
     Ok(())
 }
 
-fn stage(file: &Path) -> Result<Action> {
-    let markdown = match file.extension().and_then(|e| e.to_str()) {
-        Some("json") => false,
-        Some("md") => true,
-        _ => bail!("Select a .json or .md skill document."),
-    };
-    // Validate once and submit these exact bytes as a parsed draft. Never
-    // reopen a user-selected path after inspecting it.
-    let draft = manager(Draft::parse(&read(file, 12_288)?, markdown))?;
+fn local_draft(bytes: &[u8], markdown: bool) -> Result<Draft> {
+    let draft = manager(Draft::parse(bytes, markdown))?;
     check_text(
         &draft.id,
         &draft.title,
@@ -136,7 +134,51 @@ fn stage(file: &Path) -> Result<Action> {
         &draft.license,
         &draft.body,
     )?;
-    Ok(Action::Compose(draft))
+    Ok(draft)
+}
+
+fn stage(file: &Path) -> Result<Action> {
+    let markdown = match file.extension().and_then(|e| e.to_str()) {
+        Some("json") => false,
+        Some("md") => true,
+        _ => bail!("Select a .json or .md skill document."),
+    };
+    Ok(Action::Compose(local_draft(
+        &read(file, 12_288)?,
+        markdown,
+    )?))
+}
+
+fn drop_in(base: &Path, project: &str, path: &Path) -> Result<Value> {
+    ensure!(
+        !path.as_os_str().as_encoded_bytes().starts_with(b"//"),
+        "Choose a local path."
+    );
+    safe_path(path)?;
+    // A directory is just shorthand for a literal child. Never walk it,
+    // discover dependencies, expand includes, or load scripts and assets.
+    let file = if path.symlink_metadata()?.is_dir() {
+        path.join("SKILL.md")
+    } else {
+        ensure!(
+            path.file_name().is_some_and(|name| name == "SKILL.md"),
+            "Select SKILL.md or its containing directory."
+        );
+        path.to_owned()
+    };
+    // Bind the receipt and the parsed proposal to a single bounded read.
+    let bytes = read(&file, 12_288)?;
+    let draft = local_draft(&bytes, true)?;
+    let links = regex::Regex::new(r"\]\s*(?:\(|\[|:)|://")?;
+    for field in [&draft.title, &draft.summary, &draft.license, &draft.body] {
+        clean(&field.replace('\n', " "), 4096, true)?;
+        ensure!(!links.is_match(field), "Use plain prose without links.");
+    }
+    let key = format!("installed/{}", draft.id);
+    let s = snapshot(base, project, Action::Compose(draft))?;
+    let mut result = review(&s, &key)?;
+    result["drop_in"] = json!({"file_sha256":sha(&bytes),"bytes":bytes.len()});
+    Ok(result)
 }
 
 /// Select the active version or the most recently approved inactive one.
@@ -328,6 +370,7 @@ pub fn dispatch(base: &Path, project: &str, args: &LibraryArgs) -> Result<Value>
             return Ok(json!({"schema":SCHEMA,"created":true}));
         }
         Stage { file } => stage(file)?,
+        DropIn { path } => return drop_in(base, project, path),
         Check => Action::Check,
         Settings { mode: Some(mode) } => Action::Network(matches!(mode, Metadata::Online)),
         Approve { digest } => Action::Approve(digest.clone()),
@@ -483,6 +526,9 @@ fn display(w: &mut impl Write, row: &Value) -> Result<()> {
             writeln!(w, "{notice}")?;
         }
     } else if let Some(proposals) = row["proposals"].as_array() {
+        if let Some(hash) = row["drop_in"]["file_sha256"].as_str() {
+            writeln!(w, "Staged SKILL.md   /   file SHA-256   {hash}")?;
+        }
         writeln!(w, "{} proposal(s)   /   untrusted text", proposals.len())?;
         for (index, p) in proposals.iter().enumerate() {
             writeln!(

@@ -1,6 +1,6 @@
 [package]
 name = "kryzz-core"
-version = "0.4.0-rust.2"
+version = "0.4.0-rust.3"
 edition = "2021"
 rust-version = "1.91"
 license = "Apache-2.0"
@@ -37,3 +37,6 @@ winapi-util = "0.1"
 
 [build-dependencies]
 sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }

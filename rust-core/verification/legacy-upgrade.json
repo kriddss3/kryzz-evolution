@@ -1,0 +1,24 @@
+{
+  "legacy": "0.3.0",
+  "legacy_files_verified": 6,
+  "legacy_sha256_before": "824dfe494b053c84feaf1a3d8346eee4ee0e7d91ee5fa0e9a21b1a3bcc90e8fe",
+  "legacy_sha256_after": "824dfe494b053c84feaf1a3d8346eee4ee0e7d91ee5fa0e9a21b1a3bcc90e8fe",
+  "revision_before_and_after": 18,
+  "legacy_active_versions": 1,
+  "sqlite_snapshot_unchanged": true,
+  "inventory_and_mtimes_unchanged": true,
+  "native_same_name_initial_skills": 0,
+  "explicit_legacy_home_exit": 2,
+  "inherited_default_redirected_to_native": true,
+  "native_demo_passed": true,
+  "storage": {
+    "legacy_home": ".kryzz-evolution",
+    "legacy_state": "directory_present",
+    "live_coding": false,
+    "manual_projects": true,
+    "native_home": ".kryzz-native",
+    "schema": "kryzz.storage/v1",
+    "sqlite_migration": false
+  },
+  "binary_sha256": "e5241f01407f2314e5be4f4b575f712449477b714c0ab14a5ba136307272cd85"
+}

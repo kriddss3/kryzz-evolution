@@ -98,13 +98,35 @@
         "approval": {"$ref": "#/$defs/sha256"}
       }
     },
+    "dropIn": {
+      "description": "Receipt for the single local SKILL.md read by library drop-in. Use proposal.approval to approve the reviewed content, then proposal.pending_sha256 to enable the accepted version.",
+      "type": "object",
+      "required": ["file_sha256", "bytes"],
+      "properties": {
+        "file_sha256": {"$ref": "#/$defs/sha256"},
+        "bytes": {"type": "integer", "minimum": 1, "maximum": 12288}
+      },
+      "additionalProperties": false
+    },
     "review": {
       "required": ["trust", "proposals", "summaries", "updates_only"],
       "properties": {
+        "drop_in": {"$ref": "#/$defs/dropIn"},
         "trust": {"const": "untrusted-data"},
         "proposals": {"type": "array", "items": {"$ref": "#/$defs/proposal"}},
         "summaries": {"type": "array", "items": {"type": "string"}},
         "updates_only": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]}
+      },
+      "if": {"required": ["drop_in"]},
+      "then": {
+        "properties": {
+          "proposals": {
+            "minItems": 1, "maxItems": 1,
+            "items": {"required": ["pending_sha256"], "properties": {"scope": {"const": "installed"}}}
+          },
+          "summaries": {"minItems": 1, "maxItems": 1},
+          "updates_only": {"type": "null"}
+        }
       }
     },
     "context": {

@@ -1,0 +1,11 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Kryzz local storage separation",
+  "type":"object","additionalProperties":false,
+  "required":["schema","native_home","legacy_home","legacy_state","sqlite_migration","live_coding","manual_projects"],
+  "properties":{
+    "schema":{"const":"kryzz.storage/v1"},"native_home":{"enum":[".kryzz-native","custom"]},
+    "legacy_home":{"const":".kryzz-evolution"},"legacy_state":{"enum":["directory_present","default_directory_not_found","unknown"]},
+    "sqlite_migration":{"const":false},"live_coding":{"const":false},"manual_projects":{"const":true}
+  }
+}
