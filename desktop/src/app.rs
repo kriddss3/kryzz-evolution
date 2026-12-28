@@ -22,6 +22,7 @@ pub enum Page {
     Projects,
     Sessions,
     Knowledge,
+    Skills,
     Evaluations,
     Providers,
     Settings,
@@ -35,6 +36,7 @@ impl Page {
             Self::Projects => "Projects",
             Self::Sessions => "Sessions",
             Self::Knowledge => "Knowledge",
+            Self::Skills => "Skills",
             Self::Evaluations => "Evaluations",
             Self::Providers => "Providers",
             Self::Settings => "Settings",
@@ -69,6 +71,7 @@ pub struct Workbench {
     pub page: Page,
     pub dialog: Option<Dialog>,
     pub signal: Signal,
+    pub library: crate::skill_ui::LibraryView,
     pub reduced: bool,
     pub busy: bool,
     pub stopping: bool,
@@ -104,6 +107,7 @@ impl Workbench {
         let mut app = Self {
             projects: cli.projects(),
             branch: cli.branch(),
+            library: crate::skill_ui::LibraryView::new(&cli),
             cli,
             data: Snapshot::default(),
             page: Page::Sessions,
@@ -142,6 +146,9 @@ impl Workbench {
         if load {
             app.launch(Action::Load, ctx)
         }
+        if o.skills {
+            app.visit(Page::Skills);
+        }
         app
     }
 
@@ -167,6 +174,9 @@ impl Workbench {
     }
 
     pub fn visit(&mut self, p: Page) {
+        if p == Page::Skills {
+            self.library.visit();
+        }
         self.page = p;
         self.dialog = None;
         self.notice = None;
@@ -194,6 +204,7 @@ impl Workbench {
             self.blocked=Some("Use 1–48 lowercase letters, digits, dots, hyphens or underscores. Start with a letter or number.".into());
             return;
         }
+        self.library.switch(&name);
         self.cli.project = name;
         self.data = Snapshot::default();
         self.signal = Signal::default();
@@ -407,6 +418,7 @@ impl Workbench {
             "inspect" => self.visit(Page::Receipts),
             "projects" => self.visit(Page::Projects),
             "knowledge" => self.visit(Page::Knowledge),
+            "skills" | "library" => self.visit(Page::Skills),
             "providers" => self.visit(Page::Providers),
             "verify" | "checks" => self.visit(Page::Evaluations),
             "settings" => self.visit(Page::Settings),
@@ -428,7 +440,7 @@ impl Workbench {
         if self.capture.is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F10)) {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(UserData::default()));
         }
-        if self.dialog.is_some() {
+        if self.dialog.is_some() || self.library.modal_open() {
             return;
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)) {
@@ -493,6 +505,7 @@ impl eframe::App for Workbench {
             }
         }
         self.receive(ctx);
+        self.library.receive();
         if !self.idle() && ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.notice=Some("A local operation is running. Wait for it to finish or use Stop, then close the window.".into());
@@ -585,6 +598,7 @@ mod tests {
                 "Projects",
                 "Sessions",
                 "Knowledge",
+                "Skills",
                 "Evaluations",
                 "Providers",
                 "Settings",

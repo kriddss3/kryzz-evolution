@@ -9,7 +9,7 @@ import sqlite3
 import subprocess
 import sys
 
-from . import __version__, app_cli, console, desktop, engine, gamekit, providers, seed
+from . import __version__, app_cli, console, desktop, engine, gamekit, parallel, providers, seed
 from .backends import TACTICS, Backend, retrieve
 from .core import Blocked, Budget, Project, digest, register, require, slug, tags
 from .demo import demo, summaries
@@ -60,6 +60,7 @@ def parser():
         return sub
 
     app_cli.register(add)
+    parallel.register(add)
     providers.catalog_options(
         add("providers", "Search available services and read setup requirements offline")
     )
@@ -170,6 +171,8 @@ def dashboard(project):
 
 def dispatch(a):
     cmd = a.cmd or "shell"
+    if cmd == "research":
+        return parallel.run(a)
     if cmd == "desktop":
         return desktop.launch(a.executable, check=a.check)
     if cmd == "providers" or (cmd == "app" and a.action == "providers"):
@@ -310,6 +313,8 @@ def render(a, r):
         return
     if a.cmd == "providers" or (a.cmd == "app" and a.action == "providers"):
         return console.show_catalog(r)
+    if a.cmd == "research":
+        return print(json.dumps(r, indent=2, ensure_ascii=True))
     if a.cmd == "desktop":
         version = r["desktop_version"] or "version unverified"
         print(f"Kryzz desktop {r['state']}  /  {version}  /  CLI {r['cli_version']}")
@@ -317,7 +322,7 @@ def render(a, r):
     if a.cmd == "app":
         return app_cli.render(a, r, color)
     if a.cmd == "demo":
-        print(color("KRYZZ  /  EVOLUTION     0.3     OFFLINE FIXTURE"))
+        print(color("KRYZZ  /  EVOLUTION     0.4     OFFLINE FIXTURE"))
         print(f"  Project   {r['project']}     Model calls 0     Cost USD 0")
         print(color("\n01   First attempt failed on repeated whitespace", 33))
         print(r["proposed_diff"].strip())
@@ -408,9 +413,9 @@ def shell(home, project):
                 main(base + ["app", "panel" if line == "view" else "routes"])
                 continue
             if line == "setup":
-                print("  OpenCode v2 is recommended. Selecting a route makes no call.")
+                print("  OpenCode v2   /   native for tools, opencode for one structured answer.")
                 role = input("  Role      build / critic / reviewer    ").strip()
-                print("  Choose opencode, a direct service ID, or a manual route.")
+                print("  Choose native, opencode, a direct service ID or a manual route.")
                 print("  Search with ?deepseek or ? for this role's full directory.")
                 while True:
                     provider = input("  Provider  ").strip()
@@ -470,6 +475,7 @@ def main(argv=None):
         TypeError,
         KeyError,
         AttributeError,
+        IndexError,
         RecursionError,
         sqlite3.Error,
         subprocess.SubprocessError,

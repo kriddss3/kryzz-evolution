@@ -20,7 +20,8 @@ from .process import transport
 
 ROLES = ("build", "critic", "reviewer")
 REMOTE = ("codex", "claude", *CLOUD)
-LIVE = ("opencode", *REMOTE, "local")
+NATIVE_SERVICES = ("deepseek", "openai", "groq")
+LIVE = ("native", "opencode", *REMOTE, "local")
 HANDOFF = ("manual", "alibaba")
 PROVIDERS = (*LIVE, *HANDOFF, "rules")
 ALI_ENDPOINTS = (
@@ -34,7 +35,7 @@ def profile(
 ):
     require(role in ROLES and provider in PROVIDERS, "Use a recognized role and provider.")
     require(
-        provider in LIVE
+        (provider in LIVE and (provider != "native" or role == "build"))
         or (role == "build" and provider in HANDOFF)
         or (role != "build" and provider == "rules"),
         "This provider does not support that role.",
@@ -58,6 +59,11 @@ def profile(
         require(
             re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{1,47}", model),
             "Use a single explicit CLI model.",
+        )
+    if provider == "native":
+        require(
+            "/" in model and model.partition("/")[0] in NATIVE_SERVICES,
+            "Use native with deepseek/MODEL, openai/MODEL or groq/MODEL.",
         )
     if provider == "opencode":
         require(
@@ -121,14 +127,19 @@ def client_preset(p):
 
 
 def service(route):
-    if route["provider"] == "opencode":
+    if route["provider"] in ("opencode", "native"):
         return route["model"].split("/", 1)[0]
     return route["provider"]
 
 
-def approve_budget(selected, live, spend, cap):
-    require(type(cap) is int and 0 <= cap <= 3, "Choose zero to three model invocations.")
-    n = sum(r["provider"] in LIVE for r in selected.values())
+def approve_budget(selected, live, spend, cap, *, steps=None):
+    native = any(r["provider"] == "native" for r in selected.values())
+    require(type(cap) is int and 0 <= cap <= (10 if native else 3), "Invalid model call limit.")
+    require(
+        (not native and steps is None) or (native and type(steps) is int and 2 <= steps <= 8),
+        "Native mode needs an explicit --steps limit from 2 to 8. Other builders omit it.",
+    )
+    n = sum(r["provider"] in LIVE for r in selected.values()) + (steps - 1 if native else 0)
     require(n <= cap, "Increase --max-calls to cover all chosen roles or remove a route.")
     require(not n or live, "Network or CLI use requires --allow-live for this cycle.")
     require(
@@ -321,7 +332,15 @@ def directory(query="", *, role=None, via=None, new=False):
 
     rows = []
     for k in PROVIDERS:
-        profile_roles = ROLES if k in LIVE else ("build",) if k in HANDOFF else ROLES[1:]
+        profile_roles = (
+            ("build",)
+            if k == "native"
+            else ROLES
+            if k in LIVE
+            else ("build",)
+            if k in HANDOFF
+            else ROLES[1:]
+        )
         endpoint = ENDPOINTS.get(k)
         if endpoint:
             title = endpoint.title
@@ -331,9 +350,13 @@ def directory(query="", *, role=None, via=None, new=False):
             origin = endpoint.origin
         else:
             title, note = {
+                "native": (
+                    "OpenCode native",
+                    "Isolated multi-turn builder. Select deepseek/MODEL, groq/MODEL or openai/MODEL.",
+                ),
                 "opencode": (
-                    "OpenCode v2",
-                    "Primary CLI engine. Choose a service and model with providers --via opencode.",
+                    "OpenCode structured",
+                    "One structured answer, tools disabled. Choose a service with providers --via opencode.",
                 ),
                 "codex": (
                     "Codex CLI",
@@ -369,6 +392,8 @@ def directory(query="", *, role=None, via=None, new=False):
             if k == "rules"
             else ["cli"]
         )
+        if k in NATIVE_SERVICES and role in (None, "build"):
+            modes.insert(0, "native")
         if k in SOURCES:
             modes.insert(0, "opencode")
         if (
@@ -404,6 +429,6 @@ def catalog_options(command):
         default="",
         help="Search provider names or inspect an exact id, e.g. deepseek",
     )
-    command.add_argument("--via", choices=["opencode", "api", "cli", "manual", "rules"])
+    command.add_argument("--via", choices=["native", "opencode", "api", "cli", "manual", "rules"])
     command.add_argument("--role", choices=ROLES)
     command.add_argument("--new", action="store_true", help="Only the 31 additions in version 0.3")

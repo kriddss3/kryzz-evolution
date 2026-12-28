@@ -1,0 +1,140 @@
+{
+  "builtins": [
+    {
+      "id": "plan",
+      "title": "Plan a change",
+      "summary": "Turn a request into a short sequence of reversible steps with visible acceptance checks.",
+      "body": "- [ ] Write one observable outcome. For example, a saved preset survives a restart without calling the selected service.\n- [ ] Trace the current path from the user action to the result. Name the smallest set of files and state it touches.\n- [ ] List the behavior that must stay intact. Flag any missing decision that would change scope, cost or permissions.\n- [ ] Order changes by dependency. Start with the riskiest assumption and name the evidence that would disprove it.\n- [ ] Pair each step with a check, an expected result and a way to undo the step without disturbing existing work.\n- [ ] Mark decisions that require a person. Keep the original source and trusted checks separate from candidate output.\n- [ ] Return the ordered steps, the first unresolved question if any, and what will count as completion.",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "source": "Kryzz",
+      "pin": "bundled",
+      "path": "",
+      "upstream_sha256": ""
+    },
+    {
+      "id": "skill-maker",
+      "title": "Make and evaluate a skill",
+      "summary": "Draft a reusable checklist, compare it with a baseline and decide whether to keep it.",
+      "body": "- [ ] Name the recurring problem, the intended user and one similar task where the skill should stay out of the way.\n- [ ] Write a short title and a one-line trigger. List required inputs, allowed scope, stopping conditions and the expected output.\n- [ ] Draft each step as an action with a visible result. Keep examples synthetic and exclude account details, scripts and answer keys.\n- [ ] Before testing, define a scoring rule and a protected behavior. Separate practice examples, validation cases and a fresh final case.\n- [ ] Compare the same tasks with and without the draft. Match model, context, limits and attempts. Change only the checklist.\n- [ ] Record wins, losses, ties and failures to stay in scope. A new regression or a tie is a reason to revise before recommending use.\n- [ ] Check the final case once. Keep the previous version available. Present the draft, source credit, evidence and limits for human review.\n- [ ] Keep personal additions separate from built-ins. Installation and activation each require an explicit choice.",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "source": "Kryzz",
+      "pin": "bundled",
+      "path": "",
+      "upstream_sha256": ""
+    },
+    {
+      "id": "root-cause-debug",
+      "title": "Find the root cause",
+      "summary": "Isolate the first incorrect state, test a competing explanation and verify a focused repair.",
+      "body": "- [ ] Describe the smallest reproducible failure with expected and actual behavior. Record the input, build and relevant state.\n- [ ] Create a clean control case that works. Change one input or setting at a time until you can switch between both outcomes.\n- [ ] Follow the failing value across boundaries. Compare observations at each step and mark the first difference that violates the contract.\n- [ ] Write two possible causes. Choose a safe check whose result would distinguish them. Record the result before changing code.\n- [ ] For intermittent failures, compare event order and repeat counts. Keep timing assumptions separate from observed facts.\n- [ ] Add a regression case for the confirmed cause. Verify it fails on the old behavior and passes with the smallest repair.\n- [ ] Repeat the control and nearby boundary cases. Report the cause, supporting evidence, changed behavior and remaining uncertainty.",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "source": "Kryzz",
+      "pin": "bundled",
+      "path": "",
+      "upstream_sha256": ""
+    },
+    {
+      "id": "test-verification",
+      "title": "Verify a change",
+      "summary": "Check an observed result against independent expectations and report any gaps in coverage.",
+      "body": "- [ ] Match each requirement to a check the owner controls. Keep expected values independent of the proposed implementation.\n- [ ] Include a normal case, a boundary on each side of the change, a rejected input and a previously working case that must remain intact.\n- [ ] Confirm the trusted revision, environment and test inputs. Use the approved checker for the language and task.\n- [ ] Reproduce the failure on the baseline. Run the same checks on the candidate with identical limits and record the receipt IDs.\n- [ ] Separate passed, failed, skipped and blocked checks. A missing dependency or interrupted run provides no passing evidence.\n- [ ] Inspect the actual change alongside the results. Check that exceptions, broader permissions or altered expectations did not hide a failure.\n- [ ] Summarize observed differences and untested behavior. Leave approval to the owner and retain a known rollback point.",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "source": "Kryzz",
+      "pin": "bundled",
+      "path": "",
+      "upstream_sha256": ""
+    },
+    {
+      "id": "source-review",
+      "title": "Review source changes",
+      "summary": "Find concrete regressions in a patch and give the reviewer a concise way to reproduce each one.",
+      "body": "- [ ] Read the requested behavior and compare the candidate with the trusted base. Identify changed interfaces and the callers that rely on them.\n- [ ] Walk a representative input through validation, state changes and output. Repeat with a missing value, duplicate request and interrupted write.\n- [ ] Check that permissions, data boundaries and resource limits survive each path. Flag unintended logging, network access or persistent changes.\n- [ ] Inspect recovery after a partial failure. Verify the user can distinguish a saved change from a pending one and can recover prior state.\n- [ ] Compare new tests with the old failure. Look for weaker checks, unused assertions and cases that pass even if the change is removed.\n- [ ] Order findings by impact. Give each a file and location, triggering input, expected result, observed risk and a focused regression check.\n- [ ] If no defect is supported, state what was reviewed and what still needs direct testing.",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "source": "Kryzz",
+      "pin": "bundled",
+      "path": "",
+      "upstream_sha256": ""
+    },
+    {
+      "id": "visual-quality",
+      "title": "Review visual quality",
+      "summary": "Check whether a real screen makes the primary task easy to find, understand and finish.",
+      "body": "- [ ] Name the user's next decision on this screen. Read the title, current state and primary action in order without opening a tooltip.\n- [ ] Check the running view with short and long content. Compare heading weights, common edges and the spacing between related controls.\n- [ ] Check that labels, numbers and state changes reflect actual evidence. Identify sample data and make unknown results visible.\n- [ ] Visit the empty, working, completed and blocked states. Confirm that each state offers a relevant next action and keeps useful context.\n- [ ] Inspect transitions at normal speed and with reduced motion. The active step should remain clear in a still frame.\n- [ ] Capture wide and compact examples using synthetic data. List the most disruptive issue first, fix it and compare the same view again.",
+      "version": "1.0.0",
+      "license": "Apache-2.0",
+      "source": "Kryzz",
+      "pin": "bundled",
+      "path": "",
+      "upstream_sha256": ""
+    },
+    {
+      "id": "static-reverse-engineering",
+      "title": "Static reverse engineering",
+      "summary": "Document the structure of a local build you are authorized to inspect, using read-only evidence.",
+      "body": "- [ ] Confirm permission for the specific artifact and the question being asked. Limit the review to compatibility, provenance or maintenance.\n- [ ] Work from an unchanged local copy. Record the release label, file size and digest. Keep the file private and leave it unexecuted.\n- [ ] Read the format, target architecture, declared dependencies and public symbols from existing static metadata. Compare them with the build manifest.\n- [ ] Pick one documented feature. Match its public entry name with available source or symbol information and sketch the visible decision points.\n- [ ] Mark observations separately from inferences. An imported library alone does not establish that a feature actually runs.\n- [ ] Cross-check an inference against a second artifact such as a published interface or a known build record. Mark ambiguous matches as unresolved.\n- [ ] Stop at the authorized boundary. Leave protected content, credentials and access controls untouched.\n- [ ] Return a short inventory and an evidence map for the feature. State what static inspection cannot establish about runtime behavior.",
+      "version": "1.0.2",
+      "license": "MIT",
+      "source": "wshobson/agents",
+      "pin": "6bd882757248cbe78282d8625b61fec169bf3045",
+      "path": "plugins/reverse-engineering/skills/binary-analysis-patterns/SKILL.md",
+      "upstream_sha256": "895c49228f3ed1213f4d72c906fef793cba7c0eb81c704b833df3c8c8438b4e7"
+    },
+    {
+      "id": "anti-slop-layout",
+      "title": "Anti-slop layout",
+      "summary": "Give content a clear hierarchy and keep the main task usable as the available width changes.",
+      "body": "- [ ] Start with the user's main action and the information needed to take it. Group related controls on common edges and remove redundant containers.\n- [ ] Use a realistic long name and a full result list. Narrow the window until something collides, then note the width and the first affected control.\n- [ ] Choose where the content needs to reflow. Collapse secondary navigation before shrinking labels, and preserve a visible route back to it.\n- [ ] Keep wide code and tables in their own scroll area. Check that the surrounding page and primary action remain reachable.\n- [ ] Resize through intermediate widths, enlarge text and try a short window. Inspect wrapped labels, crowded actions and content behind fixed bars.\n- [ ] Show the failing width and the corrected view. Preserve deliberate project styling when it supports the task.",
+      "version": "4.1.10",
+      "license": "MIT",
+      "source": "miqdadbadjuber/anti-slop",
+      "pin": "52d3fb00f8a7b66d34e0fdafd381920914e59c41",
+      "path": "skills/antislop-layoutmobile/SKILL.md",
+      "upstream_sha256": "ffc4cd337c03fb674ffc1daedcdbe8b43398e26bb8bf028c23e801a9d7df60a6"
+    },
+    {
+      "id": "anti-slop-accessibility",
+      "title": "Anti-slop accessibility",
+      "summary": "Test keyboard operation, readable states, zoom and recovery in the actual interface.",
+      "body": "- [ ] Complete the main task by keyboard alone. Check forward and reverse focus order, a visible focus mark and a way out of each temporary view.\n- [ ] Open a dialog. Keep focus inside it, cancel without changing data and check that focus returns to the control that opened it.\n- [ ] Inspect accessible names, roles, values and disabled states. Give icon actions a clear purpose that can be understood without the image.\n- [ ] Measure contrast against the actual background for text, controls and focus marks. Check selected and error states in every supported theme.\n- [ ] Enlarge the text and turn on reduced motion. Confirm that long messages remain readable and the current stage has a text label.\n- [ ] Trigger a recoverable error. Check that the message identifies the affected field and the next step, with more than color as a cue.\n- [ ] Record the input method, failing step and retest result. Explicitly identify any assistive technology you did not test.",
+      "version": "4.1.10",
+      "license": "MIT",
+      "source": "miqdadbadjuber/anti-slop",
+      "pin": "52d3fb00f8a7b66d34e0fdafd381920914e59c41",
+      "path": "skills/antislop-human/SKILL.md",
+      "upstream_sha256": "9295c61ba12ffeb2060428eabfbe610352c6f10dd7a2d8346e3fde0ee71c849b"
+    },
+    {
+      "id": "anti-slop-code-copy",
+      "title": "Anti-slop code and copy",
+      "summary": "Remove redundant comments and turn vague interface text into accurate, useful instructions.",
+      "body": "- [ ] Separate implementation comments from text users see. Keep code behavior, translation keys, formatting variables and legal notices intact.\n- [ ] Remove comments that merely repeat a nearby name or operation. Preserve intent, tradeoffs, invariants and the reason for unusual ordering.\n- [ ] Check a stale comment against current behavior before editing it. If the behavior itself looks wrong, report that as a separate issue.\n- [ ] For each label, name the result of the action. Choose precise wording such as Save preset when the action only saves settings.\n- [ ] Replace unsupported promises or invented measurements with observed facts. Say when a result is unknown or a demonstration uses sample data.\n- [ ] Write errors in terms of the affected action and one safe recovery step. Read them in the smallest supported view.\n- [ ] Review the final diff for unintended changes to code, placeholders or meaning. Provide one before-and-after example and the reason for it.",
+      "version": "4.1.10",
+      "license": "MIT",
+      "source": "miqdadbadjuber/anti-slop",
+      "pin": "52d3fb00f8a7b66d34e0fdafd381920914e59c41",
+      "path": "skills/antislop-code/SKILL.md",
+      "upstream_sha256": "1ed496040c24dc9f2fda29d4f57a4e8088edb597604439ae1effb597964fd387"
+    },
+    {
+      "id": "anti-slop-pixel",
+      "title": "Anti-slop pixel review",
+      "summary": "Measure differences between a permitted reference and a real render at matching scale and state.",
+      "body": "- [ ] Select an authorized reference and match the app state, content, window size, display scale and zoom. Record any settings you cannot reproduce.\n- [ ] Capture the actual application after content and fonts settle. Keep the private reference and comparison files local.\n- [ ] Compare the outer frame, panel widths and major anchors first. Measure positions from a shared origin and record differences in the same units.\n- [ ] Inspect text baselines, wrapping, icons and divider edges at normal size. Distinguish a font substitution from a spacing error.\n- [ ] Use a side-by-side view or aligned overlay. If changing content must be excluded, list each excluded region and retain the full comparison.\n- [ ] Correct the largest structural discrepancy first. Recapture at the original size, then check a compact size and one interaction state.\n- [ ] Report dimensions, measured differences and remaining uncertainties. Describe a visual judgment as such when exact comparison was impossible.",
+      "version": "4.1.10",
+      "license": "MIT",
+      "source": "miqdadbadjuber/anti-slop",
+      "pin": "52d3fb00f8a7b66d34e0fdafd381920914e59c41",
+      "path": "skills/antislop-pixel/SKILL.md",
+      "upstream_sha256": "6feca4edbc5d68459b3a18d472bb91bde35d34e615c95afa1c9a8261a43d32f4"
+    }
+  ],
+  "mit_licenses": {
+    "wshobson/agents": "MIT License\n\nCopyright (c) 2024 Seth Hobson\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE. ",
+    "miqdadbadjuber/anti-slop": "MIT License\n\nCopyright (c) 2026 Miqdad Badjuber (antislop)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+  }
+}

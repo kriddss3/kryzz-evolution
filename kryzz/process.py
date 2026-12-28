@@ -14,7 +14,8 @@ def environment(live=False, credential=None):
     keys = ["SystemRoot", "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "LANG"]
     if credential is not None:
         require(
-            credential in CREDENTIALS and os.environ.get(credential, "").strip(),
+            credential in (CREDENTIALS | {"PARALLEL_API_KEY"})
+            and os.environ.get(credential, "").strip(),
             "Missing selected provider environment variable.",
         )
         keys.append(credential)

@@ -13,6 +13,7 @@ serde_json = "1"
 png = "0.18"
 sha2 = "0.10"
 tempfile = "3"
+kryzz-skills = { path = "../skills-core" }
 
 [profile.dev]
 debug = 0

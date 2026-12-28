@@ -173,6 +173,7 @@ pub enum Icon {
     Folder,
     Shell,
     Book,
+    Layers,
     Checks,
     Nodes,
     Gear,
@@ -202,6 +203,11 @@ pub fn icon(p: &Painter, center: Pos2, w: f32, kind: Icon, c: Color32) {
         p.circle(point(x, y), r * w / 24., BLACK, stroke);
     };
     match kind {
+        Icon::Layers => {
+            path(&[(1., 7.), (12., 1.8), (23., 7.), (12., 12.4), (1., 7.)]);
+            path(&[(1., 12.), (12., 17.3), (23., 12.)]);
+            path(&[(1., 17.), (12., 22.3), (23., 17.)]);
+        }
         Icon::Folder => path(&[
             (1., 5.),
             (2., 4.),

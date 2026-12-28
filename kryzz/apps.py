@@ -140,6 +140,12 @@ def ask(
             max_output_tokens=route_profile["output"],
         )
     req = packet(m, files, ticket, notes, hints, profile)
+    if profile["backend"] == "native":
+        from .native import SYSTEM
+
+        req["instructions"] = SYSTEM
+        req.pop("reply_format")
+        profile["max_invocations"] = route_profile["step_cap"]
     data = {
         "id": ticket,
         "task": m["id"],

@@ -1,6 +1,8 @@
-# Kryzz Evolution 0.3.0 · Provider matrix
+# Kryzz Evolution 0.4.0 · Provider matrix
 
 **OpenCode v2 is the recommended engine.** The 31 new services below are selectable through OpenCode or directly for any of the three roles. They use each provider's documented Chat Completions API. No model is preselected. The service names link to primary documentation. Kryzz is independent of OpenCode and these services.
+
+[Native mode](NATIVE.md) supports only DeepSeek, OpenAI and Groq for a multi-turn, tool-using builder. Use `kryzz providers --via native`. Other entries below describe the structured-output adapters. The [Parallel search service](PARALLEL.md) has its own authorization and is independent of model selection.
 
 ## Find a service without connecting
 

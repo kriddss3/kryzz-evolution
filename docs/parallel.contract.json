@@ -1,0 +1,40 @@
+{
+  "web": {
+    "request": {
+      "objective": "Find accessible navigation examples",
+      "search_queries": ["accessible site navigation", "keyboard menu patterns"],
+      "mode": "fast",
+      "advanced_settings": {
+        "max_results": 2,
+        "source_policy": {"include_domains":["example.org"], "exclude_domains":["bad.example.org"]}
+      },
+      "include_image_url": true,
+      "max_chars_total": 2000
+    },
+    "response": {"results":[
+      {"title":"Keyboard navigation","url":"https://example.org/navigation","excerpts":["Keep the current focus visible."],"image_url":"https://cdn.example.net/nav.png"},
+      {"title":"Excluded","url":"https://bad.example.org/index","excerpts":[]}
+    ]},
+    "accepted": [
+      {"title":"Keyboard navigation","url":"https://example.org/navigation","excerpts":["Keep the current focus visible."],"web_preview_url":"https://cdn.example.net/nav.png"}
+    ]
+  },
+  "images": {
+    "request": {
+      "objective": "Find accessible navigation examples",
+      "search_queries": ["accessible site navigation", "keyboard menu patterns"],
+      "mode": "fast",
+      "advanced_settings": {
+        "max_results": 2,
+        "source_policy": {"include_domains":["example.org"], "exclude_domains":["bad.example.org"]}
+      }
+    },
+    "response": {"results":[
+      {"title":"Menu states","source_page_url":"https://example.org/states","image_url":"https://cdn.example.net/menu.png","width":680,"height":240},
+      {"title":"Excluded","source_page_url":"https://example.org/guide","image_url":"https://bad.example.org/icon.png"}
+    ]},
+    "accepted": [
+      {"title":"Menu states","source_page_url":"https://example.org/states","image_url":"https://cdn.example.net/menu.png","width":680,"height":240}
+    ]
+  }
+}

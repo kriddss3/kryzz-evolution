@@ -5,10 +5,11 @@ use crate::{
 };
 use eframe::egui::*;
 
-const NAV: [(Page, Icon); 6] = [
+const NAV: [(Page, Icon); 7] = [
     (Page::Projects, Icon::Folder),
     (Page::Sessions, Icon::Shell),
     (Page::Knowledge, Icon::Book),
+    (Page::Skills, Icon::Layers),
     (Page::Evaluations, Icon::Checks),
     (Page::Providers, Icon::Nodes),
     (Page::Settings, Icon::Gear),
@@ -54,6 +55,14 @@ impl Workbench {
         let ctx = ui.ctx().clone();
         self.sidebar(ui, l.side, l.k, l.agent.is_none());
         self.bar(ui, l.bar, l.k);
+        if self.page == Page::Skills {
+            let whole = Rect::from_min_max(l.main.min, ui.max_rect().max);
+            let home = self.library.ui(ui, whole, self.data.active(), self.idle());
+            if let Some(page) = home {
+                self.visit(page)
+            }
+            return;
+        }
         if let Some(r) = l.agent {
             divider(ui, r.left(), r.top(), r.bottom());
             self.agents(ui, r, l.k);
@@ -94,6 +103,15 @@ impl Workbench {
         }
         if self.page == Page::Agents && l.agent.is_some() {
             self.visit(Page::Sessions)
+        }
+        if self.page == Page::Sessions
+            && self.library.offer
+            && self.idle()
+            && self.blocked.is_none()
+            && self.notice.is_none()
+            && self.library.startup(ui, &mut body)
+        {
+            self.visit(Page::Skills);
         }
         if self.page == Page::Sessions {
             self.session(ui, body, l.k);

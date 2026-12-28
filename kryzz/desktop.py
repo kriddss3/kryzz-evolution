@@ -11,7 +11,8 @@ from .core import Blocked, require
 
 WINDOWS = os.name == "nt"
 EXPECTED = ".".join(__version__.split(".")[:2])
-GUIDE = f"Use the matching {EXPECTED}.x desktop bundle. See docs/DESKTOP.md."
+BRIDGES = ("0.3", EXPECTED)
+GUIDE = f"Use a 0.3.x or {EXPECTED}.x desktop bundle. See docs/DESKTOP.md."
 
 
 def installed_path():
@@ -56,6 +57,7 @@ def inspect(executable=None):
         require(WINDOWS or os.access(target, os.X_OK), "Desktop executable is not runnable. " + GUIDE)
         version_file = target.with_name("kryzz-desktop.version")
         version = None
+        bridge = "unverified"
         try:
             size = regular(version_file).st_size
         except FileNotFoundError:
@@ -65,9 +67,24 @@ def inspect(executable=None):
             version = version_file.read_text(encoding="ascii").strip()
             require(
                 re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version)
-                and version.startswith(EXPECTED + "."),
+                and version.rsplit(".", 1)[0] in BRIDGES,
                 "Incompatible desktop version. " + GUIDE,
             )
+        # The v0.3 GUI rejects newer cores. Preserve its self-contained installation.
+        core = target.parent.parent / "core" / "kryzz"
+        if target.parent.name == "bin" and core.exists():
+            if not WINDOWS:
+                require(version, "The paired Linux desktop needs its version marker.")
+                regular(target.parent.parent / "LICENSE")
+            for name in ("__init__.py", "__main__.py", "cli.py"):
+                require(regular(core / name).st_size <= 262144, "Invalid desktop core.")
+            marker = (core / "__init__.py").read_text(encoding="utf-8")
+            match = re.search(r'^__version__ = "([0-9]+[.][0-9]+)[.][0-9]+"$', marker, re.M)
+            require(
+                match and match[1] in BRIDGES and (not version or version.startswith(match[1] + ".")),
+                "The desktop and its private CLI core must match. Restore the original bundle.",
+            )
+            bridge = "paired-" + match[1]
     except (OSError, UnicodeError) as err:
         raise Blocked(
             "Desktop app is missing or unreadable. "
@@ -75,7 +92,10 @@ def inspect(executable=None):
             + " An alternate install can use desktop --executable FULL_PATH."
         ) from err
     return target, dict(
-        location="user" if default else "explicit", cli_version=__version__, desktop_version=version
+        location="user" if default else "explicit",
+        cli_version=__version__,
+        desktop_version=version,
+        bridge=bridge,
     )
 
 

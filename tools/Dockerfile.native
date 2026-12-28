@@ -1,0 +1,7 @@
+# Operator build recipe only. Use a reviewed, digest-pinned Linux Python 3.13
+# slim base with dash and wc, and an authenticated official Linux v2.6.7 binary.
+# Give Docker a clean, dedicated context containing only this recipe and opencode.
+ARG BASE
+FROM ${BASE}
+RUN test -x /usr/local/bin/python3.13 && test -x /bin/sh && test -x /usr/bin/wc && ln -s /usr/local/bin/python3.13 /usr/bin/python3.13
+COPY --chmod=0755 opencode /usr/local/bin/opencode

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiln Club | Evening workshop</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header><b>Kiln Club</b><span>Open studio / 06</span></header>
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 500 220" width="100%">
+        <circle cx="316" cy="105" r="92" fill="#f3ca81"/>
+        <ellipse cx="250" cy="196" rx="184" ry="10" fill="#552915"/>
+        <path d="M110 47H190Q167 74 200 100T185 194H115Q72 133 100 100T110 47" fill="#f7e4b4"/>
+        <path d="M212 109H401Q388 173 322 185V196H287V185Q225 173 212 109" fill="#233d35"/>
+        <g fill="none" stroke="#c17848" stroke-width="6">
+          <path d="M96 115Q148 144 202 115M97 135Q148 164 203 135M105 155Q148 184 195 155"/>
+        </g>
+        <ellipse cx="150" cy="47" rx="40" ry="5" fill="#773f26"/>
+        <ellipse cx="306" cy="109" rx="94" ry="8" fill="#607d63"/>
+      </svg>
+    </div>
+    <p class="eyebrow">Thursday · 6 PM · Studio B</p>
+    <h1>Clay after hours</h1>
+    <p>Shape a stoneware bowl in a small group. Clay, glaze and firing included.</p>
+    <div class="row"><label for="qty">Seats <small>6 available · $28 each</small></label>
+      <input id="qty" type="number" min="0" step="1" value="1"></div>
+    <output id="quote"></output>
+    <footer>Booking preview only. No payment or reservation.</footer>
+  </main>
+  <script type="module" src="./ui.js"></script>
+</body>
+</html>

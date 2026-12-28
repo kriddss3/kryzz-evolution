@@ -8,6 +8,7 @@ mod diff;
 mod graph;
 mod paint;
 mod panels;
+mod skill_ui;
 mod workspace;
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, TextStyle};
@@ -17,6 +18,7 @@ use std::{env, path::PathBuf};
 struct Options {
     root: Option<PathBuf>,
     project: Option<String>,
+    skills: bool,
     compact: bool,
     wide: bool,
     reduced: bool,
@@ -44,6 +46,7 @@ fn options() -> Result<Options, String> {
                 }
                 o.project = Some(id);
             }
+            Some("--skills") => o.skills = true,
             Some("--compact") => o.compact = true,
             Some("--wide") => o.wide = true,
             Some("--reduced-motion") => o.reduced = true,
@@ -55,7 +58,7 @@ fn options() -> Result<Options, String> {
                 o.capture = Some(p);
             }
             Some("--help") | Some("-h") => {
-                println!("kryzz-desktop [--harness TRUSTED_SOURCE_ROOT] [--project ID] [--compact | --wide] [--reduced-motion] [--capture NEW.png]\nPress F10 to capture this window once when --capture is set.");
+                println!("kryzz-desktop [--harness TRUSTED_SOURCE_ROOT] [--project ID] [--skills] [--compact | --wide] [--reduced-motion] [--capture NEW.png]\nPress F10 to capture this window once when --capture is set.");
                 std::process::exit(0);
             }
             _ => return Err("Unknown argument. Use --help.".into()),

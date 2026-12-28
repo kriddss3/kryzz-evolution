@@ -136,7 +136,7 @@ impl Workbench {
                 Page::Settings=>self.settings_panel(ui),
                 Page::Audit=>self.audit_panel(ui),
                 Page::Receipts=>self.receipts_panel(ui),
-                Page::Sessions|Page::Agents=>{}
+                Page::Sessions|Page::Agents|Page::Skills=>{}
             }
         });
     }
@@ -687,7 +687,7 @@ impl Workbench {
                     ui.heading("Local actions");
                     small(ui,"Use Ctrl K and enter one of these commands. No text reaches a shell or a model.");
                     ui.horizontal_wrapped(|ui|{
-                        for name in ["run","replay","status","diff","inspect","checks","knowledge","projects","providers","settings","pause","stop","resume","approve","reject","rollback"]{
+                        for name in ["run","replay","status","diff","inspect","checks","knowledge","skills","projects","providers","settings","pause","stop","resume","approve","reject","rollback"]{
                             if ui.button(format!("/{name}")).clicked(){
                                 self.dialog=None;
                                 self.command=name.into();

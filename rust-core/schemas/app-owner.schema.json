@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz app owner manifest",
+  "description": "Private requirements for app plan. The CLI also verifies UTF-8 byte limits, protected paths, case collisions, file membership, distinct check IDs, secrets and split isolation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "split", "goal", "steps", "tags", "files", "editable", "build", "checks"],
+  "properties": {
+    "schema": { "const": "kryzz.app/v2" },
+    "id": { "$ref": "#/$defs/slug" },
+    "split": { "enum": ["work", "validation", "holdout"] },
+    "goal": { "type": "string", "pattern": "\\S", "maxLength": 1600 },
+    "steps": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": { "type": "string", "pattern": "\\S", "maxLength": 360 }
+    },
+    "tags": {
+      "type": "array", "minItems": 1, "maxItems": 10,
+      "items": { "$ref": "#/$defs/slug" }
+    },
+    "files": {
+      "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+      "items": { "$ref": "#/$defs/path" },
+      "contains": { "pattern": "\\.m?js$" }
+    },
+    "editable": {
+      "type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true,
+      "items": { "$ref": "#/$defs/path" }
+    },
+    "build": { "const": "esm-link" },
+    "checks": {
+      "type": "array", "minItems": 2, "maxItems": 24, "uniqueItems": true,
+      "items": { "$ref": "#/$defs/check" },
+      "allOf": [
+        { "contains": { "properties": { "kind": { "const": "call" } } } },
+        { "contains": { "properties": { "protected": { "const": true } } } },
+        { "contains": { "properties": { "protected": { "const": false } } } }
+      ]
+    }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,47}$",
+      "not": { "pattern": "\\.\\.|\\.$" }
+    },
+    "path": {
+      "type": "string", "maxLength": 170,
+      "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/){0,6}[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "allOf": [{ "pattern": "\\.(js|mjs|css|html|json)$" }],
+      "not": { "pattern": "\\.\\.|\\./" }
+    },
+    "scalar": {
+      "anyOf": [
+        { "type": ["null", "boolean"] },
+        { "type": "number", "minimum": -1000000000000, "maximum": 1000000000000 },
+        { "type": "string", "maxLength": 1024 }
+      ]
+    },
+    "value1": { "anyOf": [
+      { "$ref": "#/$defs/scalar" },
+      { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/scalar" } }
+    ] },
+    "value2": { "anyOf": [
+      { "$ref": "#/$defs/scalar" },
+      { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/value1" } }
+    ] },
+    "value3": { "anyOf": [
+      { "$ref": "#/$defs/scalar" },
+      { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/value2" } }
+    ] },
+    "value4": { "anyOf": [
+      { "$ref": "#/$defs/scalar" },
+      { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/value3" } }
+    ] },
+    "check": {
+      "type": "object", "unevaluatedProperties": false,
+      "required": ["id", "file", "kind", "protected", "signal"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug", "not": { "const": "build" } },
+        "file": { "$ref": "#/$defs/path" },
+        "protected": { "type": "boolean" },
+        "signal": { "enum": ["bounds", "render", "integration", "state", "input"] }
+      },
+      "oneOf": [
+        {
+          "required": ["name", "args", "expect"],
+          "properties": {
+            "kind": { "const": "call" },
+            "file": { "pattern": "\\.m?js$" },
+            "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,49}$" },
+            "args": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/value3" } },
+            "expect": { "$ref": "#/$defs/value4" }
+          }
+        },
+        {
+          "required": ["text"],
+          "properties": {
+            "kind": { "enum": ["contains", "absent"] },
+            "text": { "type": "string", "pattern": "\\S", "maxLength": 400 }
+          }
+        }
+      ]
+    }
+  }
+}

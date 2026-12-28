@@ -1,0 +1,113 @@
+{
+  "schema": "kryzz.app/v2",
+  "id": "kiln-club",
+  "split": "work",
+  "goal": "Fix the booking preview. A seat count must be a nonnegative integer within remaining capacity. Invalid input means zero. Round fractions down. Show the total in dollars with two decimals, singular seat for one and plural seats otherwise. Format as 2 seats \u00b7 $56.00. Announce changes politely.",
+  "steps": [
+    "Fix seats(raw, remaining) in count.js.",
+    "Calculate the total from the normalized count in summary(raw, remaining, cents).",
+    "Add aria-live=\"polite\" to the existing quote output. Preserve existing input behavior."
+  ],
+  "tags": [
+    "quantity",
+    "browser"
+  ],
+  "files": [
+    "count.js",
+    "index.html",
+    "style.css",
+    "ui.js",
+    "view.js"
+  ],
+  "editable": [
+    "count.js",
+    "view.js",
+    "index.html"
+  ],
+  "build": "esm-link",
+  "checks": [
+    {
+      "kind": "call",
+      "file": "count.js",
+      "name": "seats",
+      "args": [
+        "2",
+        6
+      ],
+      "expect": 2,
+      "id": "existing",
+      "signal": "bounds",
+      "protected": true
+    },
+    {
+      "kind": "call",
+      "file": "count.js",
+      "name": "seats",
+      "args": [
+        "11",
+        6
+      ],
+      "expect": 6,
+      "id": "capacity",
+      "signal": "bounds",
+      "protected": false
+    },
+    {
+      "kind": "call",
+      "file": "count.js",
+      "name": "seats",
+      "args": [
+        "invalid",
+        6
+      ],
+      "expect": 0,
+      "id": "empty",
+      "signal": "input",
+      "protected": false
+    },
+    {
+      "kind": "call",
+      "file": "view.js",
+      "name": "summary",
+      "args": [
+        "1.8",
+        6,
+        2800
+      ],
+      "expect": "1 seat \u00b7 $28.00",
+      "id": "fraction",
+      "signal": "integration",
+      "protected": false
+    },
+    {
+      "kind": "call",
+      "file": "view.js",
+      "name": "summary",
+      "args": [
+        "8",
+        6,
+        2800
+      ],
+      "expect": "6 seats \u00b7 $168.00",
+      "id": "total",
+      "signal": "integration",
+      "protected": false
+    },
+    {
+      "kind": "contains",
+      "id": "announce",
+      "file": "index.html",
+      "text": "aria-live=\"polite\"",
+      "signal": "render",
+      "protected": false
+    },
+    {
+      "kind": "contains",
+      "id": "event",
+      "file": "ui.js",
+      "text": "addEventListener('input'",
+      "signal": "render",
+      "protected": true
+    }
+  ]
+}

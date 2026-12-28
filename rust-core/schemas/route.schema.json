@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz Evolution v0.3 resolved app route",
+  "description": "One app route result or one role in app routes. Settings carry no execution authority. Rust additionally checks for credentials, verifies that output fits within tokens and matches each role to its map key.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role", "provider", "model", "seconds", "tokens", "output", "port", "endpoint"],
+  "properties": {
+    "role": {"enum": ["build", "critic", "reviewer"]},
+    "provider": {
+      "enum": [
+        "opencode", "codex", "claude", "deepseek", "openai", "anthropic", "gemini", "xai",
+        "mistral", "groq", "cerebras", "together", "fireworks", "nvidia", "moonshot", "zai",
+        "minimax", "cohere", "sambanova", "nebius", "siliconflow", "novita", "hyperbolic",
+        "deepinfra", "chutes", "baseten", "scaleway", "ovhcloud", "upstage", "inception",
+        "featherless", "venice", "friendli", "morph", "orcarouter", "openrouter", "local",
+        "manual", "alibaba", "rules"
+      ]
+    },
+    "model": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(?:/[A-Za-z0-9][A-Za-z0-9._:-]*){0,8}$",
+      "not": {
+        "pattern": "[^A-Za-z0-9._:/-]|\\.\\.|:[Cc][Ll][Oo][Uu][Dd]$|(?:^|[:/])[Aa][Uu][Tt][Oo](?:-[Rr][Oo][Uu][Tt][Ee][Rr]?)?(?:$|[:/])"
+      }
+    },
+    "seconds": {"type": "integer", "minimum": 1, "maximum": 90, "default": 60},
+    "tokens": {"type": "integer", "minimum": 1, "maximum": 100000, "default": 24000},
+    "output": {"type": "integer", "minimum": 1, "maximum": 8192, "default": 4096},
+    "port": {"type": ["integer", "null"], "minimum": 1024, "maximum": 65535},
+    "endpoint": {"type": ["string", "null"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"provider": {"const": "rules"}}},
+      "then": {"properties": {"role": {"enum": ["critic", "reviewer"]}, "model": {"const": "signal-v1"}}}
+    },
+    {
+      "if": {"properties": {"provider": {"enum": ["manual", "alibaba"]}}},
+      "then": {"properties": {"role": {"const": "build"}}}
+    },
+    {
+      "if": {"properties": {"provider": {"enum": ["claude", "codex"]}}},
+      "then": {"properties": {"model": {"pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,47}$"}}}
+    },
+    {
+      "if": {"properties": {"provider": {"const": "opencode"}}},
+      "then": {"properties": {"model": {
+        "pattern": "^(?:deepseek|openai|anthropic|gemini|xai|mistral|groq|cerebras|together|fireworks|nvidia|moonshot|zai|minimax|cohere|sambanova|nebius|siliconflow|novita|hyperbolic|deepinfra|chutes|baseten|scaleway|ovhcloud|upstage|inception|featherless|venice|friendli|morph|orcarouter|local)/"
+      }}}
+    },
+    {
+      "if": {"anyOf": [
+        {"properties": {"provider": {"const": "local"}}},
+        {"properties": {"provider": {"const": "opencode"}, "model": {"pattern": "^local/"}}}
+      ]},
+      "then": {"properties": {"port": {"type": "integer", "default": 11434}}},
+      "else": {"properties": {"port": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"provider": {"const": "alibaba"}}},
+      "then": {"properties": {"endpoint": {
+        "enum": [
+          "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+          "https://coding-intl.dashscope.aliyuncs.com/v1"
+        ]
+      }}},
+      "else": {"properties": {"endpoint": {"type": "null"}}}
+    }
+  ]
+}

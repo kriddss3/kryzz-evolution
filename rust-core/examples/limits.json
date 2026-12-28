@@ -1,0 +1,153 @@
+{
+  "schema": "kryzz.tasks/v1",
+  "id": "thresholds-01",
+  "tasks": [
+    {
+      "id": "eligible",
+      "group": "eligible-threshold",
+      "split": "train",
+      "protected": false,
+      "tags": [
+        "thresholds",
+        "numbers"
+      ],
+      "goal": "Return whether points is at least threshold, including equality.",
+      "source": "def eligible(points, threshold):\n    return points > threshold\n",
+      "checks": [
+        {
+          "args": [
+            7,
+            7
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            3,
+            5
+          ],
+          "expect": false
+        },
+        {
+          "args": [
+            10,
+            6
+          ],
+          "expect": true
+        }
+      ]
+    },
+    {
+      "id": "fits",
+      "group": "fits-threshold",
+      "split": "validation",
+      "protected": false,
+      "tags": [
+        "thresholds",
+        "numbers"
+      ],
+      "goal": "Return whether width is at most span, including equality.",
+      "source": "def fits(width, span):\n    return width < span\n",
+      "checks": [
+        {
+          "args": [
+            11,
+            11
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            9,
+            12
+          ],
+          "expect": true
+        }
+      ]
+    },
+    {
+      "id": "unlocked",
+      "group": "unlocked-threshold",
+      "split": "validation",
+      "protected": true,
+      "tags": [
+        "thresholds",
+        "numbers"
+      ],
+      "goal": "Return whether xp is at least level, including equality.",
+      "source": "def unlocked(xp, level):\n    return xp >= level\n",
+      "checks": [
+        {
+          "args": [
+            21,
+            21
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            20,
+            30
+          ],
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "within",
+      "group": "within-threshold",
+      "split": "holdout",
+      "protected": false,
+      "tags": [
+        "thresholds",
+        "numbers"
+      ],
+      "goal": "Return whether used is at most allowed, including equality.",
+      "source": "def within(used, allowed):\n    return used < allowed\n",
+      "checks": [
+        {
+          "args": [
+            50,
+            50
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            63,
+            44
+          ],
+          "expect": false
+        }
+      ]
+    },
+    {
+      "id": "qualified",
+      "group": "qualified-threshold",
+      "split": "holdout",
+      "protected": true,
+      "tags": [
+        "thresholds",
+        "numbers"
+      ],
+      "goal": "Return whether votes is at least minimum, including equality.",
+      "source": "def qualified(votes, minimum):\n    return votes >= minimum\n",
+      "checks": [
+        {
+          "args": [
+            16,
+            16
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            10,
+            11
+          ],
+          "expect": false
+        }
+      ]
+    }
+  ]
+}

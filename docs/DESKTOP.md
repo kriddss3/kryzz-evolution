@@ -1,8 +1,16 @@
-# CLI and Rust desktop distribution contract · 0.3
+# CLI and Rust desktop distribution contract · 0.4
 
 **This source package provides the CLI and launcher.** The native desktop binary and joint installer are separate release artifacts. Installing the Python wheel alone gives you the terminal. It never downloads or compiles a GUI. The launcher can also run a separately installed compatible companion.
 
-## Joint Windows release
+## Keep the 0.3 desktop paired with its own core
+
+The published 0.3 bridge checks CLI versions and accepts 0.2.x and 0.3.x only. Its own core must stay in place. Install the 0.4 terminal into a separate virtual environment and use a new project ID. Do not point the old bridge directly at the new CLI or overwrite a working release. The 0.4 launcher accepts a 0.3.x marker and can start that bundle as a separate process. Native runs and Parallel are terminal features in this distribution. The older GUI does not acquire them automatically.
+
+Use `kryzz --json desktop --check --executable FULL_PATH` to inspect the binding without launching it. When a sibling `core/kryzz` exists beside `bin`, the launcher verifies regular module files and checks that the Python core major and minor agree with the desktop marker. The paired Linux layout also needs the adjacent release LICENSE and marker. A check returns `bridge=paired-0.3` for a matching bundle. `unverified` means the launcher could only inspect the executable and optional marker. This is a compatibility check, not code signing or verification that a GUI will render.
+
+A future 0.4 desktop must support the [event and search contracts](CONTRACTS.md) and pass integration tests before any joint installer update. No desktop files are replaced here.
+
+## Existing joint Windows release
 
 For a complete distribution, extract the verified Windows bundle to a local folder, open CMD there and run the single installer command.
 
@@ -38,7 +46,7 @@ Only the desktop path is fixed by the launcher. The example uses a dedicated Pyt
 
 The launcher invokes the absolute `kryzz-desktop.exe` as its sole argument vector element with the binary folder as working directory. No shell, PATH lookup, working-directory search, CLI switches, source text or project context are forwarded. The child receives basic OS session variables only. Provider keys, PATH, model settings and permission flags stay out of the launcher environment. The GUI should resolve any CLI bridge from its trusted installation layout. Each generation still requires the user's explicit consent.
 
-Supply the optional adjacent ASCII file `kryzz-desktop.version` with one line such as `0.3.0`. The major and minor must match the CLI. Missing markers yield **version unverified** and do not prevent startup. If a marker is malformed or incompatible, reinstall matching components. This compatibility hint cannot authenticate a binary. No GUI console or `--version` implementation is required. A successful launch means that the OS accepted the process request. It does not guarantee a rendered window or an intact GUI installation.
+Supply the optional adjacent ASCII file `kryzz-desktop.version` with one line such as `0.3.0`. The major and minor must match the desktop’s private core. Standalone executables with missing markers yield **version unverified** and do not prevent startup. If a marker is malformed or incompatible, reinstall matching components. This compatibility hint cannot authenticate a binary. No GUI console or `--version` implementation is required. A successful launch means that the OS accepted the process request. It does not guarantee a rendered window or an intact GUI installation.
 
 ## Alternate location and troubleshooting
 

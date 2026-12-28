@@ -2,6 +2,10 @@
 
 **Recommended engine: the official OpenCode v2 CLI, with a model you choose.** Kryzz Evolution is independent and unaffiliated with OpenCode. The CLI is a separate prerequisite for this route. No upstream source or provider binaries are bundled. Offline examples and manual exchange work without a model.
 
+## Native tool sessions
+
+For the containerized, multi-turn builder use [native mode](NATIVE.md) and `kryzz providers --via native`. It supports DeepSeek, OpenAI and Groq API models. It has a separate runtime pin, opt-in, step budget and independent verification. The remaining guide describes structured output and handoff routes. [Parallel](PARALLEL.md) is a separately authorized search service.
+
 ## DeepSeek and 30 more services
 
 Use [the matrix](PROVIDER_MATRIX.md) for official endpoint documentation, exact environment variable names and per-provider restrictions. This index is local. It never lists your models, checks credentials or tests a connection.

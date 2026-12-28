@@ -2,9 +2,24 @@
 
 A local coding workbench that remembers useful changes. Freeze the source you want to change, ask a coding agent for a patch and check the result against requirements you own. A lesson becomes active only after a paired comparison and approval. Later requests retrieve relevant approved guidance. Model weights stay unchanged.
 
-**Version 0.3.0** supports small browser apps made of JavaScript modules, HTML, CSS and JSON, plus a bounded Python function workflow. The repository includes original synthetic examples. There are no runtime package dependencies, credentials, background jobs or automatic pushes.
+**Version 0.4.0** supports small browser apps made of JavaScript modules, HTML, CSS and JSON, plus a bounded Python function workflow. The repository includes original synthetic examples. There are no runtime package dependencies, credentials, background jobs or automatic pushes.
 
-## OpenCode as the coding engine
+## What changed in 0.4
+
+- [Native OpenCode](docs/NATIVE.md) runs a bounded editing session in a disposable Linux container. Start with the real CLI and synthetic replies using `app native-demo`. Live tool use requires an explicit API route, spending consent and verified container quotas.
+- [Parallel search](docs/PARALLEL.md) is operator-controlled. Preview a public web query or image-reference query offline. An image link carries no reuse license. No downloads or vision inference occur.
+- [Portable contracts](docs/CONTRACTS.md) describe the event cursor, exact review artifacts and deterministic replay vectors for other clients.
+- Install this CLI alongside the 0.3 desktop and keep that application's paired core intact. This archive contains no Rust crates, desktop binary or joint installer.
+
+```powershell
+py -3 -m kryzz demo
+py -3 -m kryzz providers --via native
+py -3 -m kryzz research images --objective "Find industrial panel references" --query "monochrome control panel" --dry-run
+```
+
+These commands need Python 3.11+ and SQLite. They use zero model and search calls. On Linux or macOS substitute `python3` for `py -3`.
+
+## Structured OpenCode alternative
 
 The recommended builder is the official **OpenCode v2** CLI. Kryzz Evolution is an independent project unaffiliated with OpenCode. Its job is to select context, constrain edits, check outcomes and remember proven lessons. [The provider guide](docs/PROVIDERS.md) covers local models, OrcaRouter, OpenRouter, Codex, Claude Code and manual exchange.
 
@@ -19,11 +34,11 @@ These are configuration commands. Use your actual local model id. To launch the 
 
 ## Terminal and desktop
 
-Run `kryzz` for the terminal. With the compatible Rust companion installed, `kryzz desktop --check` verifies its location and reads the optional version marker. Use `kryzz desktop` to open it. The [Windows distribution contract](docs/DESKTOP.md) covers the joint installer and an explicit trusted binary path. The native binary and installer are separate from this CLI release.
+Run `kryzz` for the terminal. With the compatible Rust companion installed, `kryzz desktop --check` verifies its location and reads the optional version marker. Use `kryzz desktop` to open it. See [desktop compatibility](docs/DESKTOP.md) before using the launcher. The native binary and installer are separate from this CLI release.
 
 ## Choose a provider
 
-Version 0.3 adds **DeepSeek and 30 more API services** for build, critique and lesson review. Try `py -3 -m kryzz providers deepseek` or `py -3 -m kryzz providers --new`. In `setup`, type `?kimi` or `?deepseek` to search. The [provider matrix](docs/PROVIDER_MATRIX.md) lists the official contracts, account requirements and limits. All new routes were tested with simulated replies. Live model availability and billing remain unverified.
+Version 0.4 retains **DeepSeek and 30 more API services** for build, critique and lesson review. Try `py -3 -m kryzz providers deepseek` or `py -3 -m kryzz providers --new`. In `setup`, type `?kimi` or `?deepseek` to search. The [provider matrix](docs/PROVIDER_MATRIX.md) lists the official contracts, account requirements and limits. All new routes were tested with simulated replies. Live model availability and billing remain unverified.
 
 To configure a builder without making a request, use the following commands. Use an exact chat model ID your DeepSeek account exposes. A paid cycle requires separate authorization. [The role guide](docs/PROVIDERS.md) shows how to set budgets and mix OpenCode with other services.
 
@@ -79,11 +94,11 @@ To install from source offline, use a build environment with setuptools 77.0.3+ 
 ```powershell
 py -3 -m pip wheel --no-index --no-deps --no-build-isolation --wheel-dir dist .
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps dist/kryzz_evolution-0.3.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps dist/kryzz_evolution-0.4.0-py3-none-any.whl
 py -3 -m unittest discover -s tests -v
 ```
 
-To opt into five Docker integration tests, set `$env:KRYZZ_TEST_IMAGE = "node:24-bookworm"` first. Read [verification and limitations](VERIFICATION.md). Docker is the execution boundary. The bundled browser example is tested through module linking, pure functions and text checks. No browser session is implied.
+To opt into five Docker integration tests, set `$env:KRYZZ_TEST_IMAGE = "node:24-bookworm"` first. To include the sixth test, also set `$env:KRYZZ_NATIVE_IMAGE = "kryzz-native:local"` with a trusted [native engine image](docs/NATIVE.md). Read [verification and limitations](VERIFICATION.md). Docker is the execution boundary. The bundled browser example is tested through module linking, pure functions and text checks. No browser session is implied.
 
 ## Learn and inspect
 

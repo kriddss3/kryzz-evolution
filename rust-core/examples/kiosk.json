@@ -1,0 +1,25 @@
+{
+  "schema": "kryzz.tasks/v1",
+  "id": "new-work",
+  "tasks": [
+    {
+      "id": "kiosk",
+      "group": "kiosk-keys",
+      "split": "train",
+      "protected": false,
+      "goal": "Normalize a kiosk label to lowercase using a colon between words.",
+      "tags": [
+        "word-joins"
+      ],
+      "source": "def kiosk_key(label):\n    return label.lower().replace(' ', ':')\n",
+      "checks": [
+        {
+          "args": [
+            "New    arrival"
+          ],
+          "expect": "new:arrival"
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,12 @@
 
 This native Rust workbench runs the Kryzz CLI on a bundled, synthetic retry-policy task. Start with **Run offline**. When the baseline misses its boundary cases, Kryzz proposes a lesson and evaluates it against paired tasks. Open **Review** to inspect the evidence. Only **Approve & replay** activates the rule. The app keeps the patch in the project receipt and leaves the source tree untouched.
 
+## Skills source preview
+
+This branch also requires the adjacent [Rust skills crate](../skills-core/README.md) to build. The new sidebar section separates bundled references, personal imports and the selected project's approved lessons. On launch choose **Review** to inspect updates or **Later** to return to the session. The check is offline by default. No document can run a hook, enable itself or bypass project approval. Use `--skills` to open this view directly.
+
+The existing release and installer instructions below refer to the v0.3 distribution. Do not package this preview with an old wheel or reuse its dependency notices. See the [integration contract](../docs/SKILL_HOOKS.md) and [new checks](../docs/SKILLS_TESTING.md) before coordinating a release.
+
 ## Windows x64
 
 Use a verified joint ZIP. From its extracted folder in CMD, the single install command is

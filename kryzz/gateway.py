@@ -17,7 +17,7 @@ else:
 CLOUD = {k: (e.host, e.path, e.variable) for k, e in ENDPOINTS.items()}
 
 
-def post(profile, prompt):
+def post(profile, prompt, *, native=None):
     name = profile["provider"]
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     body = {
@@ -29,6 +29,13 @@ def post(profile, prompt):
     body[endpoint.token_field if endpoint else "max_tokens"] = profile["output"]
     if not endpoint or endpoint.json_mode:
         body["response_format"] = {"type": "json_object"}
+    if native is not None:
+        if name not in ("deepseek", "openai", "groq"):
+            raise ValueError()
+        body.pop("response_format", None)
+        body["messages"] = native["messages"]
+        if native["tools"]:
+            body["tools"] = native["tools"]
     if name == "deepseek":
         body["thinking"] = {"type": "disabled"}
     if name == "local":
@@ -58,6 +65,6 @@ def post(profile, prompt):
 if __name__ == "__main__":
     try:
         packet = json.load(sys.stdin.buffer)
-        sys.stdout.buffer.write(post(packet["route"], packet["prompt"]))
+        sys.stdout.buffer.write(post(packet["route"], packet["prompt"], native=packet.get("native")))
     except Exception:
         sys.exit(2)

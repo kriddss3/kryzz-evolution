@@ -1,0 +1,60 @@
+{
+  "reference": "3.12.14",
+  "binary_sha256": "0403f967c2976c3f515f3c84129b4ff709477319ee33025be7eeac4f78dc9985",
+  "exit_matches": 135,
+  "normalized_json_matches": 100,
+  "json_receipts": 100,
+  "steps": 135,
+  "expected_exits": {
+    "0": 87,
+    "2": 35,
+    "1": 13
+  },
+  "reference_unexpected": [],
+  "rust_unexpected": [],
+  "manual_packet_differences": [],
+  "seals_checked": [
+    {
+      "candidate_hash_occurrences": 17,
+      "pair_config_occurrences": 64,
+      "evidence_hash_occurrences": 8
+    },
+    {
+      "candidate_hash_occurrences": 17,
+      "pair_config_occurrences": 64,
+      "evidence_hash_occurrences": 8
+    }
+  ],
+  "mismatches": {},
+  "matched_artifacts": [
+    "labels/first.diff",
+    "labels/fresh.diff",
+    "labels/rolled-back.diff",
+    "limits/first.diff",
+    "limits/fresh.diff",
+    "limits/rolled-back.diff",
+    "pilot/first.diff",
+    "pilot/fresh.diff",
+    "pilot/rolled-back.diff",
+    "retry/first.diff",
+    "retry/fresh.diff",
+    "retry/rolled-back.diff",
+    "manual/result.diff",
+    "demo/first.diff",
+    "demo/retry.diff",
+    "demo/kiosk.diff",
+    "demo/fixture.json",
+    "demo/kiosk.json"
+  ],
+  "artifact_mismatches": [],
+  "diff_files": 16,
+  "identical_diff_files": 16,
+  "by_scenario": {
+    "labels": 32,
+    "limits": 31,
+    "pilot": 31,
+    "retry": 31,
+    "manual": 8,
+    "demo": 2
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "schema": "kryzz.tasks/v1",
+  "id": "retry-v1",
+  "tasks": [
+    {
+      "id": "retry",
+      "group": "retry-policy",
+      "split": "train",
+      "protected": false,
+      "tags": ["retry-bounds", "inclusive"],
+      "goal": "Include both ends of the 5xx retry range and keep 429 eligible.",
+      "source": "def retry_policy(status, ceiling):\n    rate_limit = 429\n    first_error = 500\n    last_error = 599\n    permanent = [501, 505]\n    if status == rate_limit:\n        return True\n    if status in permanent:\n        return False\n    if status in [400, 401, 403, 404]:\n        return False\n    upper = min(ceiling, last_error)\n    in_range = status > first_error\n    within_limit = status < upper\n    if not in_range:\n        return False\n    if not within_limit:\n        return False\n    return True\n",
+      "checks": [
+        {"args": [429, 599], "expect": true},
+        {"args": [400, 599], "expect": false},
+        {"args": [500, 599], "expect": true},
+        {"args": [501, 599], "expect": false},
+        {"args": [503, 599], "expect": true},
+        {"args": [505, 599], "expect": false},
+        {"args": [599, 599], "expect": true},
+        {"args": [600, 699], "expect": false},
+        {"args": [504, 504], "expect": true},
+        {"args": [502, 500], "expect": false}
+      ]
+    },
+    {
+      "id": "delivery",
+      "group": "delivery-budget",
+      "split": "validation",
+      "protected": false,
+      "tags": ["retry-bounds"],
+      "goal": "Allow a delivery attempt up to and including the last permitted index.",
+      "source": "def delivery(attempt, limit):\n    return attempt < limit\n",
+      "checks": [{"args": [3, 3], "expect": true}, {"args": [4, 3], "expect": false}]
+    },
+    {
+      "id": "quota",
+      "group": "worker-quota",
+      "split": "validation",
+      "protected": true,
+      "tags": ["retry-bounds"],
+      "goal": "Accept a job that exactly fits its remaining quota.",
+      "source": "def quota(required, remaining):\n    return required <= remaining\n",
+      "checks": [{"args": [7, 7], "expect": true}, {"args": [8, 6], "expect": false}]
+    },
+    {
+      "id": "wait",
+      "group": "scheduling-delay",
+      "split": "holdout",
+      "protected": false,
+      "tags": ["retry-bounds"],
+      "goal": "Release a job when the whole delay has elapsed.",
+      "source": "def ready(elapsed, delay):\n    return elapsed > delay\n",
+      "checks": [{"args": [22, 22], "expect": true}, {"args": [19, 23], "expect": false}]
+    },
+    {
+      "id": "slots",
+      "group": "pool-capacity",
+      "split": "holdout",
+      "protected": true,
+      "tags": ["retry-bounds"],
+      "goal": "A pool with exactly the requested number of slots has sufficient space.",
+      "source": "def fits(slots, requested):\n    return slots >= requested\n",
+      "checks": [{"args": [10, 10], "expect": true}, {"args": [4, 9], "expect": false}]
+    }
+  ]
+}

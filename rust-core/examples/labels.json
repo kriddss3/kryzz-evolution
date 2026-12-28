@@ -1,0 +1,188 @@
+{
+  "schema": "kryzz.tasks/v1",
+  "id": "label-fixture",
+  "tasks": [
+    {
+      "id": "page",
+      "group": "labels-page",
+      "split": "train",
+      "protected": false,
+      "tags": [
+        "word-joins",
+        "text"
+      ],
+      "goal": "Make a lowercase page key using '-' between words. Ignore surrounding whitespace.",
+      "source": "def page_key(text):\n    return text.lower().replace(' ', '-')\n",
+      "checks": [
+        {
+          "args": [
+            "  West Gate  "
+          ],
+          "expect": "west-gate"
+        },
+        {
+          "args": [
+            "Warm   Welcome"
+          ],
+          "expect": "warm-welcome"
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "group": "labels-profile",
+      "split": "validation",
+      "protected": false,
+      "tags": [
+        "word-joins",
+        "text"
+      ],
+      "goal": "Make a lowercase profile key using '_' between words. Ignore surrounding whitespace.",
+      "source": "def profile_key(text):\n    return text.lower().replace(' ', '_')\n",
+      "checks": [
+        {
+          "args": [
+            "Ada\tLovelace"
+          ],
+          "expect": "ada_lovelace"
+        },
+        {
+          "args": [
+            " Mike "
+          ],
+          "expect": "mike"
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "group": "labels-level",
+      "split": "validation",
+      "protected": true,
+      "tags": [
+        "word-joins",
+        "text"
+      ],
+      "goal": "Make a lowercase level key using '-' between words. Ignore surrounding whitespace.",
+      "source": "def level_key(text):\n    return text.lower().replace(' ', '-')\n",
+      "checks": [
+        {
+          "args": [
+            "River Park"
+          ],
+          "expect": "river-park"
+        },
+        {
+          "args": [
+            "  Tower "
+          ],
+          "expect": "tower"
+        }
+      ]
+    },
+    {
+      "id": "asset",
+      "group": "labels-asset",
+      "split": "validation",
+      "protected": false,
+      "tags": [
+        "word-joins",
+        "text"
+      ],
+      "goal": "Make a lowercase asset key using '.' between words. Ignore surrounding whitespace.",
+      "source": "def asset_key(text):\n    return text.lower().replace(' ', '.')\n",
+      "checks": [
+        {
+          "args": [
+            "Bay    City"
+          ],
+          "expect": "bay.city"
+        },
+        {
+          "args": [
+            "Port\tEast"
+          ],
+          "expect": "port.east"
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "group": "labels-route",
+      "split": "holdout",
+      "protected": false,
+      "tags": [
+        "word-joins",
+        "text"
+      ],
+      "goal": "Make a lowercase route key using '/' between words. Ignore surrounding whitespace.",
+      "source": "def route_key(text):\n    return text.lower().replace(' ', '/')\n",
+      "checks": [
+        {
+          "args": [
+            " Lake\t View "
+          ],
+          "expect": "lake/view"
+        },
+        {
+          "args": [
+            "The   Pier"
+          ],
+          "expect": "the/pier"
+        }
+      ]
+    },
+    {
+      "id": "room",
+      "group": "labels-room",
+      "split": "holdout",
+      "protected": true,
+      "tags": [
+        "word-joins",
+        "text"
+      ],
+      "goal": "Make a lowercase room key using '_' between words. Ignore surrounding whitespace.",
+      "source": "def room_key(text):\n    return text.lower().replace(' ', '_')\n",
+      "checks": [
+        {
+          "args": [
+            "Look Out"
+          ],
+          "expect": "look_out"
+        },
+        {
+          "args": [
+            "Lobby"
+          ],
+          "expect": "lobby"
+        }
+      ]
+    },
+    {
+      "id": "channel",
+      "group": "labels-channel",
+      "split": "holdout",
+      "protected": false,
+      "tags": [
+        "word-joins",
+        "text"
+      ],
+      "goal": "Make a lowercase channel key using '-' between words. Ignore surrounding whitespace.",
+      "source": "def channel_key(text):\n    return text.lower().replace(' ', '-')\n",
+      "checks": [
+        {
+          "args": [
+            "Oak\nBrook"
+          ],
+          "expect": "oak-brook"
+        },
+        {
+          "args": [
+            "Cafe    Blue"
+          ],
+          "expect": "cafe-blue"
+        }
+      ]
+    }
+  ]
+}

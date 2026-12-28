@@ -1,6 +1,6 @@
 """Commands for explicitly selected multi-file app snapshots."""
 
-from . import apps, console, container, exchange, flow, providers
+from . import apps, console, container, exchange, flow, native_box, providers
 from . import snapshot as snap
 from .core import Budget, Project, require, tags, write_new
 from .engine import lookup
@@ -50,6 +50,32 @@ def register(add):
         out=True,
     )
     cycle.add_argument("--answer")
+    cycle.add_argument(
+        "--steps", type=int, help="Native builder only. Reserve two to eight model turns."
+    )
+    cycle.add_argument(
+        "--allow-native", action="store_true", help="Authorize a disposable, tool-using native run."
+    )
+    cycle.add_argument(
+        "--references", metavar="REVIEWED_JSON", help="Optional operator-reviewed Parallel results."
+    )
+    cycle.add_argument(
+        "--share-references",
+        action="store_true",
+        help="Send those research snippets to the chosen builder.",
+    )
+    command("native-runtime", "Verify and pin a trusted Linux OpenCode image").add_argument(
+        "--image", required=True
+    )
+    command(
+        "native-demo",
+        "Real isolated CLI with handwritten model responses and Docker grading",
+        "workshop",
+        out=True,
+    )
+    events = command("events", "Read sequenced, redacted cycle events for a UI")
+    events.add_argument("cycle", nargs="?")
+    events.add_argument("--after", type=int, default=0)
     cycle.add_argument("--allow-live", action="store_true")
     cycle.add_argument("--allow-spend", action="store_true")
     cycle.add_argument("--max-calls", type=int, default=1)
@@ -190,7 +216,43 @@ def dispatch(project, a):
         return providers.routes(project)
     if k == "handoff":
         return flow.handoff(project, a.plan, a.out)
+    if k == "native-runtime":
+        return native_box.bind(project, a.image, b)
+    if k == "events":
+        return flow.stream(project, a.cycle, a.after)
+    if k == "native-demo":
+        require(
+            not snap.ledger(project)["plans"] and not project.data["notes"],
+            "Use a fresh demo project.",
+        )
+        native_box.runtime(project, True)
+        container.runtime(project)
+        source = snap.safe_local(a.workshop)
+        dest = snap.fresh(a.out, source, project.root)
+        plan = dest / "plan"
+        snap.freeze(project, source / "owner.json", source / "source", plan)
+        changes = snap.read_json(source / "fixed.json")
+        m, files = snap.load(project, plan, "work")
+        snap.apply(files, m, dict(ticket="fixture", changes=changes), "fixture")
+        return flow.cycle(
+            project,
+            plan,
+            dest / "session",
+            cap=0,
+            steps=6,
+            allow_native=True,
+            fixture={c["path"]: c["content"] for c in changes},
+        )
     if k == "cycle":
+        require(
+            bool(a.references) == a.share_references,
+            "Only share explicitly reviewed reference files.",
+        )
+        refs = None
+        if a.references:
+            from .parallel import reviewed
+
+            refs = reviewed(snap.read_json(a.references, 65536))
         return flow.cycle(
             project,
             a.plan,
@@ -199,6 +261,9 @@ def dispatch(project, a):
             live=a.allow_live,
             spend=a.allow_spend,
             cap=a.max_calls,
+            steps=a.steps,
+            allow_native=a.allow_native,
+            references=refs,
         )
     if k == "runtime":
         return container.bind(project, a.image, b)
@@ -264,7 +329,42 @@ def render(a, r, color):
     k = a.action
     if k in ("status", "check", "plan", "demo", "request", "review", "pair", "runtime", "score"):
         print(color("KRYZZ  /  APP    " + k.upper()))
-    if k == "runtime":
+    if k == "native-runtime":
+        print(color("KRYZZ  /  NATIVE RUNTIME"))
+        print(
+            f"  {r['cli']}   /   "
+            + (
+                "verified live limits"
+                if r["live_supported"]
+                else "offline fixture only, cgroup quotas unavailable"
+            )
+        )
+        print(f"  Pinned   {r['image']}")
+    elif k == "events":
+        print(color(f"  {r['cycle']}  /  {r['state'].upper()}"))
+        for e in r["events"]:
+            print(
+                " ",
+                e["seq"],
+                e["stage"],
+                e["kind"],
+                e.get("tool", ""),
+                e.get("target", ""),
+                e.get("status", ""),
+            )
+    elif k == "native-demo":
+        proof = r["proof"]["build"]
+        print(color("KRYZZ  /  OPENCODE   OFFLINE FIXTURE"))
+        print(
+            f"  {r['id']}   {proof['cli']}   {proof['steps']} steps   {proof['tool_calls']} tools   0 live calls"
+        )
+        for e in r["events"]:
+            if e["kind"] == "tool":
+                print(f"  {e['turn']:02}   {e['tool']:<8} {e['target']:<24} {e['status']}")
+            if e["kind"] == "verdict":
+                print(f"  Docker   {sum(e['checks'].values())}/{len(e['checks'])}   {r['run']}")
+        print(f"  Review   {a.out}/session/review/candidate.diff")
+    elif k == "runtime":
         print(f"  Docker ready     Node {r['proof']['version']}    UID {r['proof']['uid']}")
         print(f"  Pinned   {r['image']}")
     elif k in ("route", "routes"):
@@ -283,7 +383,7 @@ def render(a, r, color):
                 else f"{item['seconds']:>7}    {item['tokens']:>6} / {item['output']}"
             )
             print(f"  {item['role']:<12}{item['provider']:<14}{item['model']:<30}{limits}")
-        print("  One invocation per model role. Nothing runs during setup.")
+        print("  Native requires explicit step and call limits. Setup makes no calls.")
     elif k == "cycle":
         print(
             color("  " + r["id"] + "    " + ("PASS" if r["passed"] else "FAIL") + "    " + r["run"])

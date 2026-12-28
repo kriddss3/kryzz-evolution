@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz function run or proposal receipt v1",
+  "description": "Read-only bridge projections. This structure cannot establish eligibility. Only the native gate may score arms or advance a skill.",
+  "oneOf": [{"$ref": "#/$defs/run"}, {"$ref": "#/$defs/proposal"}],
+  "$defs": {
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "minLength": 1},
+    "strings": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+    "metric": {"type": ["number", "null"], "minimum": 0},
+    "metrics": {
+      "type": "object", "additionalProperties": false,
+      "required": ["input_tokens", "output_tokens", "cached_input_tokens", "cost_usd", "prompt_bytes", "output_bytes", "generate_ms", "check_ms"],
+      "properties": {
+        "input_tokens": {"$ref": "#/$defs/metric"}, "output_tokens": {"$ref": "#/$defs/metric"},
+        "cached_input_tokens": {"$ref": "#/$defs/metric"}, "cost_usd": {"$ref": "#/$defs/metric"},
+        "prompt_bytes": {"type": "integer", "minimum": 0}, "output_bytes": {"type": "integer", "minimum": 0},
+        "generate_ms": {"$ref": "#/$defs/metric"}, "check_ms": {"type": "number", "minimum": 0}
+      }
+    },
+    "config": {
+      "type": "object", "additionalProperties": false, "required": ["backend", "model", "budget"],
+      "properties": {
+        "backend": {"enum": ["repair", "fixture", "manual"]},
+        "model": {"enum": ["repair-v1", "fixture-v1", "unverified-external"]},
+        "budget": {
+          "type": "object", "additionalProperties": false,
+          "required": ["calls", "seconds", "model_tokens", "skill_tokens", "prompt_bytes", "code_bytes", "call_seconds"],
+          "properties": {
+            "calls": {"type": "integer", "minimum": 1, "maximum": 48},
+            "seconds": {"type": "integer", "minimum": 1, "maximum": 1800},
+            "model_tokens": {"type": "integer", "minimum": 1, "maximum": 500000},
+            "skill_tokens": {"type": "integer", "minimum": 0, "maximum": 2000},
+            "prompt_bytes": {"const": 16384}, "code_bytes": {"const": 4096},
+            "call_seconds": {"type": "integer", "minimum": 1, "maximum": 90}
+          }
+        }
+      }
+    },
+    "arm": {
+      "type": "object",
+      "required": ["passed", "checks", "prompt_sha256", "code_sha256", "source_sha256", "used", "metrics"],
+      "properties": {
+        "passed": {"type": "boolean"},
+        "checks": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "boolean"}},
+        "source_sha256": {"$ref": "#/$defs/sha"}, "code_sha256": {"$ref": "#/$defs/sha"}, "prompt_sha256": {"$ref": "#/$defs/sha"},
+        "used": {"$ref": "#/$defs/strings"}, "metrics": {"$ref": "#/$defs/metrics"}
+      },
+      "if": {"properties": {"passed": {"const": true}}},
+      "then": {"properties": {"checks": {"items": {"const": true}}}},
+      "else": {"properties": {"checks": {"contains": {"const": false}}}}
+    },
+    "run": {
+      "type": "object", "allOf": [{"$ref": "#/$defs/arm"}], "unevaluatedProperties": false,
+      "required": ["id", "suite", "task", "tags", "context", "config", "at", "trusted_sha256", "observation"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^r-[0-9a-f]{10}$"},
+        "task": {"$ref": "#/$defs/text"}, "tags": {"$ref": "#/$defs/strings"}, "suite": {"$ref": "#/$defs/text"},
+        "context": {"$ref": "#/$defs/sha"}, "config": {"$ref": "#/$defs/config"}, "at": {"$ref": "#/$defs/text"},
+        "trusted_sha256": {"$ref": "#/$defs/sha"},
+        "ticket": {"type": "string", "pattern": "^m-[0-9a-f]{10}$"}, "private_card": {"$ref": "#/$defs/text"},
+        "observation": {
+          "type": "object", "additionalProperties": false, "required": ["basis", "signals", "suggested"],
+          "properties": {"basis": {"enum": ["verified-success", "failed-checks"]}, "signals": {"$ref": "#/$defs/strings"}, "suggested": {"$ref": "#/$defs/tactic"}}
+        }
+      }
+    },
+    "pair": {
+      "type": "object", "additionalProperties": false,
+      "required": ["task", "protected", "task_sha256", "config_sha256", "order", "old", "new"],
+      "properties": {
+        "task": {"$ref": "#/$defs/text"}, "protected": {"type": "boolean"},
+        "task_sha256": {"$ref": "#/$defs/sha"}, "config_sha256": {"$ref": "#/$defs/sha"},
+        "order": {"enum": [["old", "new"], ["new", "old"]]},
+        "old": {"$ref": "#/$defs/arm", "unevaluatedProperties": false},
+        "new": {"$ref": "#/$defs/arm", "unevaluatedProperties": false}
+      }
+    },
+    "split": {
+      "type": "object", "additionalProperties": false, "required": ["summary", "pairs", "metrics"],
+      "properties": {
+        "summary": {
+          "type": "object", "additionalProperties": false,
+          "required": ["tasks", "old_pass", "new_pass", "wins", "regressions", "lost_checks", "protected_failures", "gained_checks", "safe", "improved"],
+          "properties": {
+            "tasks": {"type": "integer", "minimum": 1, "maximum": 24}, "old_pass": {"type": "integer", "minimum": 0}, "new_pass": {"type": "integer", "minimum": 0},
+            "wins": {"$ref": "#/$defs/strings"}, "regressions": {"$ref": "#/$defs/strings"}, "protected_failures": {"$ref": "#/$defs/strings"},
+            "lost_checks": {"type": "array", "items": {"type": "array", "minItems": 2, "maxItems": 2, "prefixItems": [{"type": "string"}, {"type": "integer", "minimum": 0}]}},
+            "gained_checks": {"type": "integer", "minimum": 0}, "safe": {"type": "boolean"}, "improved": {"type": "boolean"}
+          }
+        },
+        "pairs": {"type": "array", "minItems": 1, "maxItems": 24, "items": {"$ref": "#/$defs/pair"}},
+        "metrics": {"type": "object", "additionalProperties": false, "required": ["old", "new"], "properties": {"old": {"$ref": "#/$defs/metrics"}, "new": {"$ref": "#/$defs/metrics"}}}
+      }
+    },
+    "tactic": {"enum": ["whitespace", "compact", "inclusive", "exclusive", "casefold", "advice"]},
+    "proposal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "state", "candidate", "diff", "content_hash", "context", "suite", "at", "base_version"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^p-[0-9a-f]{10}$"},
+        "state": {"enum": ["proposed", "evaluating", "rejected", "eligible", "approved"]},
+        "candidate": {
+          "type": "object", "additionalProperties": false,
+          "required": ["key", "version", "tags", "tactic", "body", "provenance"],
+          "properties": {
+            "key": {"$ref": "#/$defs/text"}, "version": {"type": "integer", "minimum": 1},
+            "tags": {"$ref": "#/$defs/strings"}, "tactic": {"$ref": "#/$defs/tactic"},
+            "body": {"$ref": "#/$defs/text"},
+            "provenance": {"type": "object", "required": ["run", "task", "suite", "source_sha256", "code_sha256", "basis", "signals", "backend"]}
+          }
+        },
+        "diff": {"$ref": "#/$defs/text"}, "content_hash": {"$ref": "#/$defs/sha"}, "context": {"$ref": "#/$defs/sha"},
+        "suite": {"$ref": "#/$defs/text"}, "at": {"$ref": "#/$defs/text"}, "base_version": {"type": "integer", "minimum": 0},
+        "config": {"$ref": "#/$defs/config"}, "trusted_sha256": {"$ref": "#/$defs/sha"}, "training_ok": {"type": "boolean"},
+        "pilot": {"type": "object", "required": ["id", "state", "config", "suite"]},
+        "reason": {"$ref": "#/$defs/text"}, "evidence_hash": {"$ref": "#/$defs/sha"},
+        "evidence": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"train": {"$ref": "#/$defs/split"}, "validation": {"$ref": "#/$defs/split"}, "holdout": {"$ref": "#/$defs/split"}}
+        }
+      },
+      "if": {"properties": {"state": {"enum": ["eligible", "approved"]}}},
+      "then": {
+        "required": ["config", "evidence", "evidence_hash", "training_ok", "trusted_sha256"],
+        "properties": {"training_ok": {"const": true}, "evidence": {"required": ["train", "validation", "holdout"]}}
+      }
+    }
+  }
+}

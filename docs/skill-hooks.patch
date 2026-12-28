@@ -1,0 +1,82 @@
+diff --git a/kryzz/cli.py b/kryzz/cli.py
+--- a/kryzz/cli.py
++++ b/kryzz/cli.py
+@@ -65,6 +65,13 @@
+     )
+     add("demo", "Fresh offline fixture with rejected change and verified restart")
+     add("shell", "Interactive terminal for a project")
++    library = commands.add_parser(
++        "library",
++        help="Inspect and manage skill packages. See library --help.",
++        add_help=False,
++    )
++    library.add_argument("-h", "--help", action="store_true", dest="library_help")
++    library.add_argument("library_args", nargs=argparse.REMAINDER)
+     sub = add("desktop", "Open the separately installed Rust companion. Use --check to inspect.")
+     sub.add_argument(
+         "--executable",
+@@ -180,7 +187,7 @@
+         return {"source": engine.excerpt(a.file, a.function)[0]}
+     require(a.project or cmd == "shell", "Choose a project with --project NAME before the command.")
+     if cmd == "shell":
+-        return shell(a.home, a.project or "local")
++        return shell(a.home, a.project or "local", propose=not a.json)
+     project = Project(a.project, a.home)
+     d = project.data
+     if cmd == "app":
+@@ -393,9 +400,13 @@
+         print(json.dumps(r, indent=2))
+ 
+ 
+-def shell(home, project):
++def shell(home, project, *, propose=True):
+     base = (["--home", home] if home else []) + ["--project", slug(project)]
+     main(base + ["app", "panel"])
++    if propose and sys.stdin.isatty() and sys.stdout.isatty():
++        from . import skill_registry
++
++        skill_registry.launch(home, project)
+     while True:
+         try:
+             line = input(color(f"  {project}  /  ")).strip()
+@@ -441,13 +452,28 @@
+         except (EOFError, KeyboardInterrupt):
+             print()
+             break
+-        except (ValueError, SystemExit):
++        except (ValueError, SystemExit) as error:
++            if isinstance(error, SystemExit) and not error.code:
++                continue
+             print("Check command syntax. Type help.")
+ 
+ 
+ def main(argv=None):
+     try:
+         args = parser().parse_args(argv)
++        if args.cmd == "library":
++            from . import skill_registry
++
++            options = []
++            if args.home is not None:
++                options.extend(["--home", args.home])
++            if args.project is not None:
++                options.extend(["-p", args.project])
++            if args.json:
++                options.append("--json")
++            if args.library_help:
++                options.append("--help")
++            return skill_registry.main(options + args.library_args)
+         result = dispatch(args)
+         render(args, result)
+         if isinstance(result, dict) and (
+diff --git a/kryzz/console.py b/kryzz/console.py
+--- a/kryzz/console.py
++++ b/kryzz/console.py
+@@ -386,6 +386,7 @@
+   app panel --watch 30         Refresh every second
+   providers [ID]               Search services and key requirements
+   desktop   /   desktop --check   Open or check the Rust companion
++  library --help               Manage skill packages and review updates
+   routes   /   setup           Show or change role routing
+   app route build opencode local/MODEL
+   app plan OWNER SOURCE --out PLAN

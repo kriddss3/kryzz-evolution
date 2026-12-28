@@ -34,11 +34,11 @@ def snapshot(project):
     r = by_event(runs)
     c = by_event(cycles)
     active = c.get("state") in ("build", "critic", "reviewer", "checking")
-    if active:
+    if active or c.get("state") == "blocked":
         r = runs.get(c.get("run"), {})
     elif r.get("cycle"):
         c = cycles.get(r["cycle"], {})
-    demo = r.get("id") in d.get("demo", {}).get("runs", [])
+    demo = c.get("fixture", False) or r.get("id") in d.get("demo", {}).get("runs", [])
     proposals = d.get("proposals", {})
     lesson = by_event(proposals)
     cards = data.get("gamekit", {}).get("records", {})
@@ -55,7 +55,7 @@ def snapshot(project):
                 s = p["candidate"]
                 history.append((s["key"], s["version"], p["state"], s["tactic"] + " / " + ref))
                 seen.add(ref)
-    if not r and not active:
+    if not c and not r and not active:
         demo = any(
             w.get("config", {}).get("backend") == "fixture" for w in data.get("runs", {}).values()
         )
@@ -174,7 +174,7 @@ def frame(s, width=110, *, ansi=False, ascii_only=False):
     if n < 27:
         mark = ""
         logo = "KRYZZ"
-    edition = "  E V O L U T I O N     /     03" if wide else "  EVOLUTION   03" if n >= 48 else ""
+    edition = "  E V O L U T I O N     /     04" if wide else "  EVOLUTION   04" if n >= 48 else ""
     rows.append("")
     flush(
         (mark + " ", "hi"),
@@ -203,6 +203,11 @@ def frame(s, width=110, *, ansi=False, ascii_only=False):
     version = lesson.get("skill", {})
     focus = version.get("key", "No lesson")
     stage = c.get("state") if s["active"] else ""
+    native = c.get("routes", {}).get("build", {}).get("provider") == "native"
+    if native and c.get("state") == "blocked":
+        build = "BLOCKED"
+    if c.get("fixture") and run:
+        build = "NATIVE FIXTURE"
     if stage == "build":
         build = "RUNNING"
     if stage == "critic":
@@ -271,6 +276,15 @@ def frame(s, width=110, *, ansi=False, ascii_only=False):
             one(name, state, "hi", "hi")
             one(a, b, "soft", "text")
     rule()
+    if native:
+        turns = sum(e["kind"] == "response" for e in c["events"])
+        tools = [e for e in c["events"] if e["kind"] == "tool"]
+        title = "OPENCODE  /  " + c["routes"]["build"]["model"]
+        one(title, f"{turns}/{c['step_cap']} turns   {len(tools)} tools", "hi", "soft")
+        for event in tools[-5:]:
+            label = f" {event['turn']:02}   {event['tool'].upper():<6} {event['target']}"
+            one(label, event["status"], "text", "soft")
+        rule()
     section("A", "RUN LEDGER", f"{len(s['runs']):02} CHECKED")
     for row in s["results"][:3]:
         checks = row["checks"]
@@ -303,7 +317,9 @@ def frame(s, width=110, *, ansi=False, ascii_only=False):
         one("No lessons recorded.", style="soft")
     if version and wide:
         summary = version["body"].split(". ")[0]
-        one("   + " + summary.rstrip(".") + ".", style="text")
+        sentence = summary.rstrip(".") + "."
+        for i, line_text in enumerate(textwrap.wrap(sentence, n - 5)):
+            one(("   + " if i == 0 else "     ") + line_text, style="text")
     if run:
         gate = {
             "approved": "EXPORTED",
@@ -317,7 +333,7 @@ def frame(s, width=110, *, ansi=False, ascii_only=False):
     section(
         "C",
         "NEXT ROUTES",
-        "ONE CALL PER MODEL" if not wide else "BUDGET   /   SECONDS     TOTAL     OUTPUT",
+        "ROLE BUDGET" if not wide else "BUDGET   /   SECONDS     TOTAL     OUTPUT",
     )
     for role, route in s["routes"].items():
         p = route["provider"]
@@ -387,6 +403,9 @@ def palette():
   providers [ID]               Search services and key requirements
   desktop   /   desktop --check   Open or check the Rust companion
   routes   /   setup           Show or change role routing
+  app route build native deepseek/MODEL
+  app events                   Inspect the latest cycle
+  research --help              Parallel web and image references
   app route build opencode local/MODEL
   app plan OWNER SOURCE --out PLAN
   app request PLAN --out FILE.json
@@ -435,7 +454,7 @@ def catalog_frame(result, width=94, *, ansi=False, ascii_only=False):
     data = result["providers"]
     count = len(data)
     line()
-    heading("K R Y Z Z    /    PROVIDERS", "03    OFFLINE INDEX")
+    heading("K R Y Z Z    /    PROVIDERS", "04    OFFLINE INDEX")
     border()
     if count == 1:
         item = data[0]
@@ -453,12 +472,16 @@ def catalog_frame(result, width=94, *, ansi=False, ascii_only=False):
         if "opencode" in item["via"] or "api" in item["via"]:
             border()
             selected = result["role"] or "build"
-            if "opencode" in item["via"] and result["via"] != "api":
-                line(" 01  OPENCODE ", "1;30;107")
+            if "native" in item["via"] and result["via"] in (None, "native"):
+                line(" 01  NATIVE OPENCODE ", "1;30;107")
+                line(f"app route build native {key}/MODEL")
+                line()
+            if "opencode" in item["via"] and result["via"] not in ("api", "native"):
+                line(" 02  STRUCTURED OPENCODE ", "1;30;107")
                 line(f"app route {selected} opencode {key}/MODEL")
                 line()
-            if result["via"] != "opencode":
-                line(" 02  DIRECT API ", "1;30;107")
+            if result["via"] not in ("opencode", "native"):
+                line(" 03  DIRECT API ", "1;30;107")
                 line(f"app route {selected} {key} MODEL")
             line()
             line("Use your exact model ID. Route selection makes no call.", "38;5;247")
@@ -474,7 +497,7 @@ def catalog_frame(result, width=94, *, ansi=False, ascii_only=False):
         )
         line()
         if wide:
-            line(f"{'ID':<15}{'SERVICE':<26}{'ROUTE':<19}AUTH", "38;5;247")
+            line(f"{'ID':<15}{'SERVICE':<26}{'ROUTE':<26}AUTH", "38;5;247")
         for i, item in enumerate(data):
             key = item["id"]
             mode = " + ".join(item["via"])
@@ -483,13 +506,13 @@ def catalog_frame(result, width=94, *, ansi=False, ascii_only=False):
                 "codex": "CLI session",
                 "alibaba": "interactive",
             }.get(key, "-")
-            row = f"{key:<15}{item['title']:<26}{mode:<19}{auth}"
+            row = f"{key:<15}{item['title']:<26}{mode:<26}{auth}"
             if wide and len(row) <= n:
                 rows.append(
                     "  "
                     + style(row[:15], "1;97")
-                    + style(row[15:60], "38;5;251")
-                    + style(row[60:], "38;5;247")
+                    + style(row[15:67], "38;5;251")
+                    + style(row[67:], "38;5;247")
                 )
             else:
                 heading(key, mode)

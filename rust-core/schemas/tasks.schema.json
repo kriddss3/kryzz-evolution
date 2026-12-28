@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz function suite v1",
+  "description": "Structural bounds. Native validation also checks UTF-8 byte limits, function grammar, scalar sizes, arity, fingerprints and split isolation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "tasks"],
+  "properties": {
+    "schema": {"const": "kryzz.tasks/v1"},
+    "id": {"$ref": "#/$defs/id"},
+    "tasks": {"type": "array", "minItems": 1, "maxItems": 24, "items": {"$ref": "#/$defs/task"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "maxLength": 48, "pattern": "^(?!.*[.][.])[a-z0-9](?:[a-z0-9._-]*[a-z0-9_-])?$"},
+    "datum": {
+      "oneOf": [
+        {"type": ["boolean", "null"]},
+        {"type": "number", "minimum": -1000000000000, "maximum": 1000000000000},
+        {"type": "string", "maxLength": 1024},
+        {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/datum"}}
+      ]
+    },
+    "check": {
+      "type": "object", "additionalProperties": false, "required": ["args", "expect"],
+      "properties": {
+        "args": {"type": "array", "minItems": 1, "maxItems": 6, "items": {"$ref": "#/$defs/datum"}},
+        "expect": {"$ref": "#/$defs/datum"}
+      }
+    },
+    "task": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "group", "split", "protected", "tags", "goal", "source", "checks"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "group": {"$ref": "#/$defs/id"},
+        "split": {"enum": ["train", "validation", "holdout"]}, "protected": {"type": "boolean"},
+        "tags": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"$ref": "#/$defs/id"}},
+        "goal": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "source": {"type": "string", "minLength": 1, "maxLength": 4096},
+        "checks": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/$defs/check"}}
+      }
+    }
+  }
+}
