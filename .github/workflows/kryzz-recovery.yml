@@ -66,7 +66,7 @@ jobs:
               if j['name']=='verify':
                   require([s['name'] for s in j['steps'] if s['conclusion']=='failure']==['Run ./kryzz-ci/verify.ps1'],'unexpected failed step')
           print('Validated original attempt',expected,flush=True)
-          log=subprocess.check_output(['gh','api','repos/kriddss3/kryzz-evolution/actions/jobs/161962099239/logs'])
+          log=subprocess.check_output(['gh','api','--allow-escape-sequences','repos/kriddss3/kryzz-evolution/actions/jobs/161962099239/logs'])
           for line in ['tree '+os.environ['TREE'],'digest '+os.environ['EXPECTED']]:
               require(any(s.endswith(b' '+line.encode()) for s in log.splitlines()),line)
           records=[
@@ -81,7 +81,7 @@ jobs:
               require((w['id'],w['head_repository_id'],w['repository_id'],w['head_sha'],w['head_branch'])==(run,1515047429,1515047429,src,branch),'artifact run identity')
               outer=Path(os.environ['RUNNER_TEMP'])/f'{aid}.zip'
               with outer.open('xb') as f:
-                  subprocess.run(['gh','api',f'repos/kriddss3/kryzz-evolution/actions/artifacts/{aid}/zip'],stdout=f,check=True,timeout=240)
+                  subprocess.run(['gh','api','--allow-escape-sequences',f'repos/kriddss3/kryzz-evolution/actions/artifacts/{aid}/zip'],stdout=f,check=True,timeout=240)
               require(outer.stat().st_size==a['size_in_bytes'] and sha(outer)==digest,'outer '+name)
               with zipfile.ZipFile(outer) as z:
                   require(z.namelist()==[inner],str(z.namelist()))
