@@ -1,0 +1,6 @@
+/target/
+/windows/target/
+__pycache__/
+*.pyc
+/*.png
+/dist/

@@ -1,0 +1,27 @@
+[package]
+name = "kryzz-windows-tools"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.91"
+publish = false
+license = "Apache-2.0"
+
+[[bin]]
+name = "kryzz"
+path = "src/launcher.rs"
+
+[[bin]]
+name = "kryzz-setup"
+path = "src/setup.rs"
+
+[dependencies]
+sha2 = "0.10"
+serde_json = "1"
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+
+[profile.release]
+strip = true

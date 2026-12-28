@@ -1,0 +1,21 @@
+[package]
+name = "kryzz-desktop"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.91"
+publish = false
+license = "Apache-2.0"
+description = "Native offline console for Kryzz Evolution"
+
+[dependencies]
+eframe = { version = "=0.32.3", default-features = false, features = ["accesskit", "default_fonts", "glow", "x11", "wayland"] }
+serde_json = "1"
+png = "0.18"
+sha2 = "0.10"
+tempfile = "3"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true

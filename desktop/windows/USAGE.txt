@@ -1,0 +1,45 @@
+KRYZZ EVOLUTION   /   WINDOWS X64
+
+Use only an archive whose SHA-256 matches a trusted, independently supplied
+release digest. Verify the ZIP before extraction. Keep the original archive.
+
+Portable mode
+  Extract the entire ZIP into a new private local folder. In CMD there, run
+  kryzz-setup.exe verify
+  KryzzEvolution\bin\kryzz.exe
+  KryzzEvolution\bin\kryzz.exe desktop --check
+  KryzzEvolution\bin\kryzz.exe desktop
+
+Install or update
+  Close Kryzz. From the verified extracted directory run
+  install.cmd
+
+  Open a new CMD window. The installer adds a user PATH entry only.
+  where kryzz
+  kryzz
+  kryzz desktop --check
+  kryzz desktop
+
+  The first command lists matching programs. Confirm the intended one
+  is under %LOCALAPPDATA%\KryzzEvolution\bin.
+  Type exit in the CLI to return to CMD. The check reads the local version
+  marker without opening a window. The desktop opens separately.
+  The GUI's first task is a local fixture with no paid model use.
+  External model clients, accounts and Docker are not included.
+
+Remove
+  Close Kryzz. From the verified extracted directory run
+  kryzz-setup.exe uninstall
+
+  Private projects remain in your user profile. Use a new synthetic
+  project after changing the CLI or Python version if a pin changes.
+  Do not store projects, exports or edits under the installation folder.
+  If a change fails, preserve any local edits and inspect the installation
+  and KryzzEvolution.previous before retrying.
+
+Runtime and notices
+  KRYZZ-RELEASE.json identifies the versions, wheel digest and file checksums.
+  Kryzz 0.3.0 launches the matching GUI with no forwarded arguments or keys.
+  The embedded Python runtime has a private import path limited to its
+  standard library, runtime directory and the included core.
+  See LICENSE, KryzzEvolution\notices and KryzzEvolution\runtime\LICENSE.txt.
