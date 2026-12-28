@@ -16,6 +16,8 @@ pub enum Engine {
     #[default]
     #[serde(rename = "native_opencode")]
     NativeOpenCode,
+    /// v0.4's single structured response, with tools disabled.
+    StructuredOpenCode,
     DirectApi,
     Codex,
     Claude,
@@ -31,13 +33,28 @@ pub struct Invocation {
 pub struct Plan {
     pub invocations: Vec<Invocation>,
     pub requires_spend: bool,
+    pub reserved_calls: u8,
+    pub step_cap: Option<u8>,
+    pub execution: &'static str,
 }
 
 /// Count automatic roles, including local models, before doing any work.
 /// Manual exchange and offline rules use zero model calls. A new service must
 /// be in the compiled registry and explicitly support the requested role.
 pub fn plan(routes: &Value, max_calls: u8) -> Result<Plan> {
-    ensure!(max_calls <= 3, "Choose zero to three model invocations.");
+    plan_with_steps(routes, max_calls, None)
+}
+
+pub fn plan_with_steps(routes: &Value, max_calls: u8, steps: Option<u8>) -> Result<Plan> {
+    let native = routes["build"]["provider"] == "native";
+    ensure!(
+        matches!((native, steps), (false, None) | (true, Some(2..=8))),
+        "Use --steps 2 to 8 only with a native build route."
+    );
+    ensure!(
+        max_calls <= if native { 10 } else { 3 },
+        "Invalid model call limit."
+    );
     ensure!(
         routes
             .as_object()
@@ -50,18 +67,27 @@ pub fn plan(routes: &Value, max_calls: u8) -> Result<Plan> {
         ensure!(route.role() == role, "Mismatched saved role.");
         let engine = match route.provider() {
             "rules" | "alibaba" | "manual" => continue,
-            "opencode" => Engine::NativeOpenCode,
+            "opencode" => Engine::StructuredOpenCode,
+            "native" => Engine::NativeOpenCode,
             "codex" => Engine::Codex,
             "claude" => Engine::Claude,
             _ => Engine::DirectApi,
         };
         invocations.push(Invocation { route, engine });
     }
+    let reserved_calls = invocations.len() as u8 + steps.unwrap_or(1) - 1;
     ensure!(
-        invocations.len() <= max_calls as usize,
+        reserved_calls <= max_calls,
         "The configured roles exceed --max-calls."
     );
     Ok(Plan {
+        execution: if invocations.is_empty() {
+            "manual"
+        } else {
+            "blocked"
+        },
+        reserved_calls,
+        step_cap: steps,
         requires_spend: invocations.iter().any(|job| job.route.service() != "local"),
         invocations,
     })

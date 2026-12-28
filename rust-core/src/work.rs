@@ -173,8 +173,31 @@ pub fn request(
     notes: &Value,
     b: &Budget,
 ) -> Result<(Vec<Value>, String)> {
-    let chosen = retrieve(pool, &task["tags"], b.limits.skill_tokens)?;
-    let public = json!({"goal":task["goal"],"tags":task["tags"],"source":task["source"],"project_notes":notes,"references":chosen});
+    request_with_library(task, pool, notes, b, &[])
+}
+
+fn request_with_library(
+    task: &Value,
+    pool: &Value,
+    notes: &Value,
+    b: &Budget,
+    library: &[Value],
+) -> Result<(Vec<Value>, String)> {
+    let reserved = if library.is_empty() {
+        0
+    } else {
+        dump(&library).len()
+    };
+    let remaining = b
+        .limits
+        .skill_tokens
+        .checked_sub(reserved)
+        .context("Library selection exceeds the skill budget.")?;
+    let chosen = retrieve(pool, &task["tags"], remaining)?;
+    let mut public = json!({"goal":task["goal"],"tags":task["tags"],"source":task["source"],"project_notes":notes,"references":chosen});
+    if !library.is_empty() {
+        public["library"] = json!(library);
+    }
     let prompt = format!("{INSTRUCTIONS}\n{}", dump(&public));
     ensure!(prompt.len() <= b.limits.prompt_bytes, "Prompt too long.");
     Ok((chosen, prompt))
@@ -191,11 +214,16 @@ pub(crate) fn assess(
     pool: &Value,
     notes: &Value,
     manual: Option<&str>,
+    library: &[Value],
 ) -> Result<(Value, String)> {
     b.check(p, 1)?;
     b.calls += 1;
     let start = Instant::now();
-    let (refs, prompt) = request(t, pool, notes, b)?;
+    ensure!(
+        library.is_empty() || manual.is_some(),
+        "Library references require a manual reply."
+    );
+    let (refs, prompt) = request_with_library(t, pool, notes, b, library)?;
     let source = string(&t["source"])?;
     let mut used = Vec::new();
     let mut tactics = Vec::new();
@@ -271,6 +299,7 @@ pub struct Output<'a> {
     pub out: Option<&'a Path>,
     pub against: Option<&'a Path>,
     pub card: Option<&'a str>,
+    pub skills: &'a [String],
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -291,8 +320,15 @@ pub fn import(p: &mut Project, path: &Path, file: &Path, output: Output<'_>) -> 
     );
     let mut b = Budget::from_config(&row["config"])?;
     ensure!(b.backend == "manual", "Expected a manual ticket.");
+    let skills: Vec<String> = row
+        .get("library_keys")
+        .cloned()
+        .map(serde_json::from_value)
+        .transpose()?
+        .unwrap_or_default();
     let output = Output {
         card: row["card"].as_str(),
+        skills: &skills,
         ..output
     };
     run(p, path, string(&row["task"])?, &mut b, output, Some(&a))
@@ -307,6 +343,11 @@ pub fn run(
     answer: Option<&Answer>,
 ) -> Result<Value> {
     b.check(p, 1)?;
+    ensure!(
+        output.skills.is_empty() || (b.backend == "manual" && output.card.is_none()),
+        "Select library references only for manual exchange without cards."
+    );
+    let library = crate::library::context(p, output.skills, b.limits.skill_tokens)?;
     let suite = Suite::register(p, path, false)?;
     let t = suite.training(key)?;
     let context = p.context()?;
@@ -326,15 +367,17 @@ pub fn run(
             "Choose a .json request without --against."
         );
         fresh(out, "json")?;
-        let (_, prompt) = request(t, &pool, &notes, b)?;
+        let (_, prompt) = request_with_library(t, &pool, &notes, b, &library)?;
         let tid = uid("m");
         let packet = json!({"ticket":tid,"prompt":prompt,"response_format":{"ticket":tid,"code":"REPLACE with the full function"}});
         p.data["tickets"][&tid] = json!({"suite":suite.id,"task":key,"context":context,"config":b.config,
             "prompt":sha(&prompt),"card":output.card,"at":now()});
+        if !library.is_empty() {
+            p.data["tickets"][&tid]["library_keys"] = json!(output.skills);
+        }
         let mut bytes = serde_json::to_vec_pretty(&packet)?;
         bytes.push(b'\n');
-        write_new(out, &bytes)?;
-        p.save("manual-export", &tid)?;
+        p.save_with("manual-export", &tid, || write_new(out, &bytes))?;
         return Ok(json!({"ticket":tid,"task":key,"state":"awaiting-result"}));
     }
     if let Some(out) = output.out {
@@ -351,11 +394,19 @@ pub fn run(
         ensure!(
             ticket["suite"] == suite.id
                 && ticket["task"] == key
-                && ticket["prompt"] == sha(request(t, &pool, &notes, b)?.1),
+                && ticket["prompt"] == sha(request_with_library(t, &pool, &notes, b, &library)?.1),
             "Ticket does not match this task and context."
         );
     }
-    let (mut row, code) = assess(p, t, b, &pool, &notes, answer.map(|a| a.code.as_str()))?;
+    let (mut row, code) = assess(
+        p,
+        t,
+        b,
+        &pool,
+        &notes,
+        answer.map(|a| a.code.as_str()),
+        &library,
+    )?;
     let checks: Vec<bool> = serde_json::from_value(row["checks"].clone())?;
     let rid = uid("r");
     row["observation"] = evaluator::observation(t, &code, &checks)?;
@@ -371,6 +422,10 @@ pub fn run(
         row["ticket"] = json!(a.ticket);
         if let Some(card) = output.card {
             row["private_card"] = json!(card)
+        }
+        if !library.is_empty() {
+            row["library_keys"] = json!(output.skills);
+            row["library_sha256"] = json!(crate::digest(&library));
         }
     }
     if let Some(out) = output.out {

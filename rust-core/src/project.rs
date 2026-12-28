@@ -79,6 +79,14 @@ pub fn home(base: Option<&Path>) -> Result<PathBuf> {
 
 impl Project {
     pub fn open(base: &Path, name: &str) -> Result<Self> {
+        Self::open_inner(base, name, true)?.context("Cannot open project.")
+    }
+    /// Inspect the authoritative native ledger without creating a project, a
+    /// lock, or a legacy database. Missing state is distinct from corrupt state.
+    pub fn open_read(base: &Path, name: &str) -> Result<Option<Self>> {
+        Self::open_inner(base, name, false)
+    }
+    fn open_inner(base: &Path, name: &str, create: bool) -> Result<Option<Self>> {
         slug(name)?;
         let root = base.join(format!("project-{name}"));
         safe_path(&root)?;
@@ -95,14 +103,19 @@ impl Project {
                 "Use a fresh native project, separate from Python state."
             );
         }
-        let mut builder = fs::DirBuilder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
+        if create {
+            let mut builder = fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            builder.recursive(true).create(&root)?;
+        } else if !root.try_exists()? {
+            return Ok(None);
         }
-        builder.recursive(true).create(&root)?;
         safe_path(&root)?;
+        ensure!(root.is_dir(), "Invalid project directory.");
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
@@ -112,6 +125,9 @@ impl Project {
             );
         }
         let (revision, data) = load(&root, name)?;
+        if !create && revision == 0 {
+            return Ok(None);
+        }
         let p = Self {
             name: name.to_owned(),
             root,
@@ -119,7 +135,7 @@ impl Project {
             revision,
         };
         p.stopped()?;
-        Ok(p)
+        Ok(Some(p))
     }
     pub fn fresh(&self) -> bool {
         self.revision == 0
@@ -138,6 +154,16 @@ impl Project {
         Ok(file)
     }
     pub fn save(&mut self, event: &str, id: &str) -> Result<()> {
+        self.save_with(event, id, || Ok(()))
+    }
+    /// Publish an isolated, create-only review export while holding the
+    /// revision lock. On export error the previous ledger remains authoritative.
+    pub(crate) fn save_with(
+        &mut self,
+        event: &str,
+        id: &str,
+        before_commit: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         let _lock = self.lock()?;
         self.check()?;
         ensure!(
@@ -156,6 +182,8 @@ impl Project {
         let mut tmp = tempfile::NamedTempFile::new_in(&self.root)?;
         tmp.write_all(&encoded)?;
         tmp.as_file().sync_all()?;
+        self.check()?;
+        before_commit()?;
         tmp.persist(self.root.join(STATE))
             .context("Unable to save native state.")?;
         #[cfg(unix)]

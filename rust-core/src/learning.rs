@@ -42,8 +42,8 @@ pub fn review(
     p.check()?;
     let run = lookup(&p.data["runs"], rid)?;
     ensure!(
-        run.get("private_card").is_none(),
-        "Reviewed card handoff is for inspection only."
+        run.get("private_card").is_none() && run.get("library_keys").is_none(),
+        "Reference-assisted handoff is for inspection only."
     );
     let context = p.context()?;
     ensure!(
@@ -153,6 +153,8 @@ pub(crate) fn current(p: &Project, id: &str, state: &str) -> Result<Value> {
         ["task", "suite", "source_sha256", "code_sha256"]
             .iter()
             .all(|k| run[*k] == origin[*k])
+            && run.get("private_card").is_none()
+            && run.get("library_keys").is_none()
             && run["suite"] == row["suite"]
             && run["context"] == row["context"],
         "Training provenance changed."

@@ -1,4 +1,4 @@
-//! Static v0.3 provider contracts. Looking up or saving a route never reads a key,
+//! Static v0.4 provider contracts. Looking up or saving a route never reads a key,
 //! probes a service or grants permission to execute a model.
 use crate::{clean, Project};
 use anyhow::{anyhow, bail, ensure, Result};
@@ -36,6 +36,7 @@ impl Role {
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum Via {
+    Native,
     Opencode,
     Api,
     Cli,
@@ -43,7 +44,7 @@ pub enum Via {
     Rules,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Provider {
     pub id: String,
@@ -91,7 +92,10 @@ pub fn catalog(args: &Filter) -> Result<Value> {
     let folded: String = query.case_fold().collect();
     let term = folded.trim();
     let mut matches = Vec::new();
-    for row in registry() {
+    for mut row in registry().iter().cloned() {
+        if matches!(args.role, Some(Role::Critic | Role::Reviewer)) {
+            row.via.retain(|v| *v != Via::Native);
+        }
         if (args.new && !row.new)
             || args.role.is_some_and(|r| !row.roles.contains(&r))
             || args.via.is_some_and(|v| !row.via.contains(&v))
@@ -176,13 +180,18 @@ impl Route {
                 "Use a single explicit CLI model."
             );
         }
-        let service = if args.provider == "opencode" {
+        let service = if matches!(args.provider.as_str(), "opencode" | "native") {
             let (id, _) = model
                 .split_once('/')
                 .ok_or_else(|| anyhow!("Use SERVICE/MODEL for OpenCode."))?;
+            let via = if args.provider == "native" {
+                Via::Native
+            } else {
+                Via::Opencode
+            };
             ensure!(
-                provider(id, args.role)?.via.contains(&Via::Opencode),
-                "Unsupported service. See providers --via opencode."
+                provider(id, args.role)?.via.contains(&via),
+                "Unsupported OpenCode service for this route."
             );
             id
         } else {
@@ -249,7 +258,7 @@ impl Route {
 
     /// The service prefix identifies the billing route, even when OpenCode is the engine.
     pub fn service(&self) -> &str {
-        if self.provider() == "opencode" {
+        if matches!(self.provider(), "opencode" | "native") {
             self.model().split_once('/').expect("validated service").0
         } else {
             self.provider()

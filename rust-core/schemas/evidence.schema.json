@@ -53,12 +53,19 @@
     "run": {
       "type": "object", "allOf": [{"$ref": "#/$defs/arm"}], "unevaluatedProperties": false,
       "required": ["id", "suite", "task", "tags", "context", "config", "at", "trusted_sha256", "observation"],
+      "dependentRequired": {
+        "library_keys": ["ticket", "library_sha256"],
+        "library_sha256": ["library_keys"]
+      },
       "properties": {
         "id": {"type": "string", "pattern": "^r-[0-9a-f]{10}$"},
         "task": {"$ref": "#/$defs/text"}, "tags": {"$ref": "#/$defs/strings"}, "suite": {"$ref": "#/$defs/text"},
         "context": {"$ref": "#/$defs/sha"}, "config": {"$ref": "#/$defs/config"}, "at": {"$ref": "#/$defs/text"},
         "trusted_sha256": {"$ref": "#/$defs/sha"},
         "ticket": {"type": "string", "pattern": "^m-[0-9a-f]{10}$"}, "private_card": {"$ref": "#/$defs/text"},
+        "library_keys": {"type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^(builtin|installed)/[a-z0-9][a-z0-9._-]*$"}},
+        "library_sha256": {"$ref": "#/$defs/sha"},
         "observation": {
           "type": "object", "additionalProperties": false, "required": ["basis", "signals", "suggested"],
           "properties": {"basis": {"enum": ["verified-success", "failed-checks"]}, "signals": {"$ref": "#/$defs/strings"}, "suggested": {"$ref": "#/$defs/tactic"}}

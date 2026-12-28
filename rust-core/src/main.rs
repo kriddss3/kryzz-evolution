@@ -5,7 +5,7 @@ use anyhow::{bail, ensure, Context, Result};
 use clap::{error::ErrorKind, Args, Parser, Subcommand};
 use kryzz_core::{
     apps::{self, SnapshotCmd},
-    cards, engine, evaluator, gate, home, learning,
+    cards, engine, evaluator, exchange, flow, gate, home, learning, library,
     providers::{self, Filter, RouteArgs},
     read, references, safe_path, slug,
     suite::Suite,
@@ -25,7 +25,7 @@ use std::{
     name = "kryzz",
     version,
     about = "Kryzz Evolution • offline Rust workbench",
-    after_help = "Start with kryzz demo or kryzz -p studio status. Live providers and Docker execution are disabled."
+    after_help = "Start with kryzz demo or kryzz -p studio status. App grading needs a trusted local Docker image. Live model and research calls are blocked."
 )]
 struct Cli {
     /// Private native state root. Defaults to KRYZZ_HOME or ~/.kryzz-native.
@@ -42,6 +42,13 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Cmd {
+    /// Reserved for the separate Parallel engine. All research modes are blocked.
+    Research {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, hide = true)]
+        args: Vec<OsString>,
+    },
+    /// Review local reference documents and inspect gated project skills.
+    Library(library::LibraryArgs),
     /// Freeze a browser app, exchange manual packets or inspect provider settings.
     App {
         #[command(subcommand)]
@@ -76,6 +83,9 @@ enum Cmd {
         patch: Patch,
         #[arg(long)]
         card: Option<String>,
+        /// Include an enabled inert reference in a manual request. Repeat for more.
+        #[arg(long, conflicts_with = "card")]
+        skill: Vec<String>,
     },
     /// Propose a skill from verified training evidence.
     Review {
@@ -134,6 +144,25 @@ enum Cmd {
 }
 #[derive(Subcommand)]
 enum App {
+    /// Check a current manual handoff with Docker, then propose a lesson.
+    Cycle(flow::Cycle),
+    /// Poll redacted cycle events after a zero-based cursor.
+    Events {
+        cycle: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        after: usize,
+    },
+    /// Blocked until the separate native OpenCode sandbox is verified.
+    NativeRuntime {
+        #[arg(long)]
+        image: String,
+    },
+    /// Blocked until the separate native OpenCode engine is verified.
+    NativeDemo {
+        workshop: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Search the built-in provider registry.
     Providers(Filter),
     /// Save a validated role preset without making a request.
@@ -144,7 +173,11 @@ enum App {
     EnginePlan {
         #[arg(long, default_value_t = 1)]
         max_calls: u8,
+        #[arg(long)]
+        steps: Option<u8>,
     },
+    #[command(flatten)]
+    Exchange(exchange::ExchangeCmd),
     #[command(flatten)]
     Snapshot(SnapshotCmd),
 }
@@ -176,11 +209,12 @@ struct Patch {
     against: Option<PathBuf>,
 }
 impl Patch {
-    fn output<'a>(&'a self, card: Option<&'a str>) -> Output<'a> {
+    fn output<'a>(&'a self, card: Option<&'a str>, skills: &'a [String]) -> Output<'a> {
         Output {
             out: self.out.as_deref(),
             against: self.against.as_deref(),
             card,
+            skills,
         }
     }
 }
@@ -242,6 +276,10 @@ fn status(p: &Project) -> Result<Value> {
 
 fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
     match cmd {
+        Cmd::Research { .. }
+        | Cmd::App {
+            action: App::NativeRuntime { .. } | App::NativeDemo { .. },
+        } => bail!(flow::BLOCKED),
         Cmd::Providers(args)
         | Cmd::App {
             action: App::Providers(args),
@@ -255,6 +293,9 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
         _ => {}
     }
     let base = home(cli.home.as_deref())?;
+    if let Cmd::Library(args) = cmd {
+        return library::dispatch(&base, cli.project.as_deref().unwrap_or("local"), args);
+    }
     if matches!(cmd, Cmd::Demo) {
         let name = cli.project.clone().unwrap_or_else(|| uid("demo"));
         return demo::demo(&base, &name);
@@ -265,7 +306,13 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
         .context("Choose a project with --project NAME before the command.")?;
     slug(name)?;
     if let Cmd::App {
-        action: App::Snapshot(SnapshotCmd::Plan { source, .. }),
+        action:
+            App::Snapshot(
+                SnapshotCmd::Plan { source, .. }
+                | SnapshotCmd::Demo {
+                    workshop: source, ..
+                },
+            ),
     } = cmd
     {
         safe_path(source)?;
@@ -296,9 +343,15 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
             App::Providers(_) => unreachable!(),
             App::Route(args) => providers::configure(&mut p, args),
             App::Routes => providers::routes(&p),
-            App::EnginePlan { max_calls } => {
-                Ok(json!(engine::plan(&providers::routes(&p)?, *max_calls)?))
-            }
+            App::EnginePlan { max_calls, steps } => Ok(json!(engine::plan_with_steps(
+                &providers::routes(&p)?,
+                *max_calls,
+                *steps
+            )?)),
+            App::Exchange(args) => exchange::dispatch(&mut p, args),
+            App::Cycle(args) => flow::cycle(&mut p, args),
+            App::Events { cycle, after } => flow::stream(&p, cycle.as_deref(), *after),
+            App::NativeRuntime { .. } | App::NativeDemo { .. } => unreachable!(),
             App::Snapshot(args) => apps::dispatch(&mut p, args),
         },
         Cmd::Status => status(&p),
@@ -314,12 +367,13 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
             backend,
             patch,
             card,
+            skill,
         } => work::run(
             &mut p,
             suite,
             task,
             &mut backend.budget(1)?,
-            patch.output(card.as_deref()),
+            patch.output(card.as_deref(), skill),
             None,
         ),
         Cmd::Review {
@@ -397,7 +451,7 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
         }
         Cmd::Import { kind } => match kind {
             Import::Result { suite, file, patch } => {
-                work::import(&mut p, suite, file, patch.output(None))
+                work::import(&mut p, suite, file, patch.output(None, &[]))
             }
             Import::Gamekit { file } => cards::ingest(&mut p, file),
             Import::Seed { file, pin } if pin.as_deref() == Some(cards::PIN) => {
@@ -450,8 +504,14 @@ fn execute(args: Vec<OsString>, interactive: bool) -> Result<u8> {
         }
     }
     let row = dispatch(&cli, cmd)?;
-    let failed =
-        row["passed"] == false || (matches!(cmd, Cmd::Evolve(_)) && row["state"] == "rejected");
+    let failed = row["passed"] == false
+        || (matches!(
+            cmd,
+            Cmd::Evolve(_)
+                | Cmd::App {
+                    action: App::Exchange(exchange::ExchangeCmd::Score(_))
+                }
+        ) && row["state"] == "rejected");
     terminal::render(cmd, &row, cli.json)?;
     Ok(u8::from(failed))
 }

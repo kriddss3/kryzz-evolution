@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz v0.4 manual-cycle event page",
+  "description": "Only the offline subset is emitted here. Resolve route.schema.json locally. A cursor is the full event count, including any skipped records.",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema","cycle","state","fixture","routes","attempts","call_cap","step_cap","events","cursor","proposal","run"],
+  "properties": {
+    "schema": {"const": "kryzz.events/v1"},
+    "cycle": {"type":"string", "pattern":"^cycle-[0-9a-f]{10}$"},
+    "state": {"$ref":"#/$defs/stage"}, "fixture": {"const":false},
+    "routes": {
+      "type":"object", "required":["build","critic","reviewer"], "additionalProperties":false,
+      "properties":{
+        "build":{"$ref":"route.schema.json","properties":{"role":{"const":"build"},"provider":{"enum":["manual","alibaba"]}}},
+        "critic":{"$ref":"route.schema.json","properties":{"role":{"const":"critic"},"provider":{"const":"rules"}}},
+        "reviewer":{"$ref":"route.schema.json","properties":{"role":{"const":"reviewer"},"provider":{"const":"rules"}}}
+      }
+    },
+    "attempts":{"const":0}, "call_cap":{"type":"integer","minimum":0,"maximum":3}, "step_cap":{"type":"null"},
+    "events":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/event"}},
+    "cursor":{"type":"integer","minimum":1,"maximum":64},
+    "proposal":{"type":["null","string"],"pattern":"^lesson-[0-9a-f]{10}$"},
+    "run":{"type":["null","string"],"pattern":"^app-[0-9a-f]{10}$"}
+  },
+  "$defs":{
+    "stage":{"enum":["checking","blocked","complete"]},
+    "event":{
+      "type":"object", "additionalProperties":false, "required":["seq","at","kind","stage","agent","parent_id"],
+      "properties":{
+        "seq":{"type":"integer","minimum":1,"maximum":64},
+        "at":{"type":"string","format":"date-time"},
+        "kind":{"enum":["stage","verdict"]},
+        "stage":{"$ref":"#/$defs/stage"},"agent":{"$ref":"#/$defs/stage"},"parent_id":{"type":"null"},
+        "passed":{"type":"boolean"},
+        "checks":{"type":"object","required":["build"],"minProperties":3,"maxProperties":25,"additionalProperties":{"type":"boolean"}},
+        "diff_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}
+      },
+      "if":{"properties":{"kind":{"const":"verdict"}}},
+      "then":{"required":["passed","checks","diff_sha256"],"properties":{"stage":{"const":"checking"},"agent":{"const":"checking"}}},
+      "else":{"properties":{"passed":false,"checks":false,"diff_sha256":false}}
+    }
+  }
+}

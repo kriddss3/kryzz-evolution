@@ -1,28 +1,28 @@
-# Offline provider configuration
+# Offline provider planning
 
-Kryzz validates public route metadata offline. No command in this build connects to a provider, starts OpenCode, logs in, reads API keys or grants spend authority. The v0.3 registry preserves the names of credential variables for discovery. Do not supply secret values in route names, models, notes or source.
-
-Use the executable from your build or the Linux archive.
+The 41-entry v0.4 directory exposes public model route metadata. Saving a route never reads a credential, connects to a model, starts OpenCode or authorizes spending. Model IDs below illustrate the syntax. All automatic engines remain blocked in this preview.
 
 ```sh
-./kryzz providers --role build --via opencode
+./kryzz providers --via native --role build
+./kryzz providers --new --via opencode
 ./kryzz providers kimi
-./kryzz -p studio app route build opencode local/demo-model --port 11434
+./kryzz -p studio app route build native deepseek/example
 ./kryzz -p studio app route critic rules
 ./kryzz -p studio app route reviewer rules
 ./kryzz -p studio --json app routes
-./kryzz -p studio --json app engine-plan --max-calls 1
+./kryzz -p studio --json app engine-plan --steps 4 --max-calls 4
 ```
 
-The saved role records use the [route schema](../schemas/route.schema.json). All roles are checked against the embedded service and transport allowlist on load. Unrecognized routes, credentials in inputs, automatic routing labels and arbitrary endpoint overrides are rejected. Use only public, concrete model IDs. The local profile permits a dedicated port from 1024 to 65535. Alibaba's interactive preset accepts only the documented fixed endpoints.
+`native` identifies the planned normal OpenCode tool loop for a build role using DeepSeek, OpenAI or Groq. `opencode` identifies a separate single structured answer with tools disabled. The CLI validates both configurations and reports `execution: blocked` in the plan. The shipped builder defaults to `manual`. The two advisory defaults are `rules`.
 
 | Setting | Bound | Default |
 |---|---|---|
-| Role seconds | 1–90 | 60 |
+| Per-role seconds | 1–90 | 60 |
 | Total role tokens | Output limit through 100,000 | 24,000 |
 | Output tokens | 1–8,192 | 4,096 |
-| Planned model invocations | 0–3 | 1 |
+| Call cap | 0–3 ordinarily, 0–10 with a native builder | 1 |
+| Native steps | 2–8, required for native only | Unset |
 
-Each automatic role consumes one planned call, including a local model. Manual exchange and rules consume none. The spend flag describes whether a nonlocal invocation would be involved. It does not grant approval. The OpenCode adapter interface selects the external CLI's standard native tool loop. It has no bundled engine, connected network transport, live event reader or Parallel search implementation.
+A native plan reserves the full step allowance plus one invocation per automatic advisor. Other automatic roles reserve one call each, including local routes. Manual handoff and rules require none. The spend flag indicates planned nonlocal invocations. Credentials, automatic routing labels, unsupported roles and arbitrary gateway origins are rejected. The local profile permits a port from 1024 to 65535. The interactive Alibaba preset accepts only the two reference endpoints.
 
-Use `app route build manual` to restore the default manual builder before `app handoff PLAN --out NEW_DIRECTORY`. Review the request and keep the operator preset and owner checks private.
+Use `app route build manual` to restore the manual builder before `app handoff PLAN --out NEW_DIRECTORY`. Inspect the public request and keep the operator preset and owner checks private. See the [route schema](../schemas/route.schema.json) and [engine contract](ENGINE_CONTRACT.md).

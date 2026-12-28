@@ -1,8 +1,8 @@
 [package]
 name = "kryzz-core"
-version = "0.3.0-rust.1"
+version = "0.4.0-rust.2"
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.91"
 license = "Apache-2.0"
 description = "Offline Kryzz Evolution CLI and evidence-gated learning core"
 publish = false
@@ -14,6 +14,7 @@ name = "kryzz"
 path = "src/main.rs"
 
 [dependencies]
+kryzz-skills = { path = "../skills-core", version = "=0.1.0" }
 anyhow = "1.0"
 clap = { version = "4.5", features = ["derive"] }
 fs2 = "0.4"
@@ -24,7 +25,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 similar = "2.7"
 tempfile = "3.20"
-time = { version = "0.3", features = ["formatting"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
 unicode-casefold = "0.2"
 
 [profile.release]

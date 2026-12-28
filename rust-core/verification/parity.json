@@ -1,6 +1,6 @@
 {
   "reference": "3.12.14",
-  "binary_sha256": "0403f967c2976c3f515f3c84129b4ff709477319ee33025be7eeac4f78dc9985",
+  "binary_sha256": "a88b653748a15bf126a5aa1b565c2f25dafbd1862bc54fe8cd87e57be5ec81cd",
   "exit_matches": 135,
   "normalized_json_matches": 100,
   "json_receipts": 100,

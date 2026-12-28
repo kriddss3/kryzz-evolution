@@ -54,6 +54,8 @@ impl Studio {
             plan: self.path("plan"),
             out: self.path(out),
             card: None,
+            from_project: None,
+            skill: vec![],
             max_tokens: 30000,
         })
     }
@@ -327,6 +329,7 @@ fn operator_presets_are_separate_and_cannot_launch_live_routes() {
     s.plan("plan").unwrap();
     let manual = s
         .run(Cmd::Handoff {
+            skill: vec![],
             plan: s.path("plan"),
             out: s.path("manual"),
         })
@@ -339,6 +342,7 @@ fn operator_presets_are_separate_and_cannot_launch_live_routes() {
     let route = s.route("alibaba", "example");
     let interactive = s
         .run(Cmd::Handoff {
+            skill: vec![],
             plan: s.path("plan"),
             out: s.path("external"),
         })
@@ -363,6 +367,7 @@ fn operator_presets_are_separate_and_cannot_launch_live_routes() {
     s.route("opencode", "local/demo");
     assert!(s
         .run(Cmd::Handoff {
+            skill: vec![],
             plan: s.path("plan"),
             out: s.path("live")
         })

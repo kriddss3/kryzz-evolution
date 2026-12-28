@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Kryzz manual app reply",
-  "description": "Complete replacements for changed editable files. Use app validate-reply for ticket, context, edit scope, filename, content and byte limits. Validation never grades code.",
+  "description": "Complete replacements for changed editable files. Use app validate-reply for an ungraded manual preflight. Blind pair replies are checked together by app score. Both workflows enforce ticket identity, edit scope, filenames, content and byte limits.",
   "type": "object",
   "additionalProperties": false,
   "required": ["ticket", "changes"],
   "properties": {
-    "ticket": { "type": "string", "pattern": "^job-[0-9a-f]{10}$" },
+    "ticket": { "type": "string", "pattern": "^job-([0-9a-f]{10}|[0-9a-f]{16})$" },
     "changes": {
       "type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true,
       "items": {

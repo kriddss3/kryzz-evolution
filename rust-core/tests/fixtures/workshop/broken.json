@@ -1,0 +1,14 @@
+[
+  {
+    "path": "count.js",
+    "content": "export function seats(raw, remaining) {\n  return Math.max(0, Math.floor(Number(raw) || 0));\n}\n"
+  },
+  {
+    "path": "view.js",
+    "content": "import { seats } from './count.js';\n\nexport function summary(raw, remaining, cents) {\n  const n = seats(raw, remaining);\n  const unit = n === 1 ? 'seat' : 'seats';\n  return n + ' ' + unit + ' \u00b7 $' + (n * cents / 100).toFixed(2);\n}\n"
+  },
+  {
+    "path": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Kiln Club | Evening workshop</title>\n  <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n  <main>\n    <header><b>Kiln Club</b><span>Open studio / 06</span></header>\n    <div class=\"art\" aria-hidden=\"true\">\n      <svg viewBox=\"0 0 500 220\" width=\"100%\">\n        <circle cx=\"316\" cy=\"105\" r=\"92\" fill=\"#f3ca81\"/>\n        <ellipse cx=\"250\" cy=\"196\" rx=\"184\" ry=\"10\" fill=\"#552915\"/>\n        <path d=\"M110 47H190Q167 74 200 100T185 194H115Q72 133 100 100T110 47\" fill=\"#f7e4b4\"/>\n        <path d=\"M212 109H401Q388 173 322 185V196H287V185Q225 173 212 109\" fill=\"#233d35\"/>\n        <g fill=\"none\" stroke=\"#c17848\" stroke-width=\"6\">\n          <path d=\"M96 115Q148 144 202 115M97 135Q148 164 203 135M105 155Q148 184 195 155\"/>\n        </g>\n        <ellipse cx=\"150\" cy=\"47\" rx=\"40\" ry=\"5\" fill=\"#773f26\"/>\n        <ellipse cx=\"306\" cy=\"109\" rx=\"94\" ry=\"8\" fill=\"#607d63\"/>\n      </svg>\n    </div>\n    <p class=\"eyebrow\">Thursday \u00b7 6 PM \u00b7 Studio B</p>\n    <h1>Clay after hours</h1>\n    <p>Shape a stoneware bowl in a small group. Clay, glaze and firing included.</p>\n    <div class=\"row\"><label for=\"qty\">Seats <small>6 available \u00b7 $28 each</small></label>\n      <input id=\"qty\" type=\"number\" min=\"0\" step=\"1\" value=\"1\"></div>\n    <output id=\"quote\" aria-live=\"polite\"></output>\n    <footer>Booking preview only. No payment or reservation.</footer>\n  </main>\n  <script type=\"module\" src=\"./ui.js\"></script>\n</body>\n</html>\n"
+  }
+]

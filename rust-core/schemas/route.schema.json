@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Kryzz Evolution v0.3 resolved app route",
+  "title": "Kryzz Evolution v0.4 resolved app route",
   "description": "One app route result or one role in app routes. Settings carry no execution authority. Rust additionally checks for credentials, verifies that output fits within tokens and matches each role to its map key.",
   "type": "object",
   "additionalProperties": false,
@@ -9,7 +9,7 @@
     "role": {"enum": ["build", "critic", "reviewer"]},
     "provider": {
       "enum": [
-        "opencode", "codex", "claude", "deepseek", "openai", "anthropic", "gemini", "xai",
+        "native", "opencode", "codex", "claude", "deepseek", "openai", "anthropic", "gemini", "xai",
         "mistral", "groq", "cerebras", "together", "fireworks", "nvidia", "moonshot", "zai",
         "minimax", "cohere", "sambanova", "nebius", "siliconflow", "novita", "hyperbolic",
         "deepinfra", "chutes", "baseten", "scaleway", "ovhcloud", "upstage", "inception",
@@ -32,6 +32,10 @@
     "endpoint": {"type": ["string", "null"]}
   },
   "allOf": [
+    {
+      "if": {"properties": {"provider": {"const": "native"}}},
+      "then": {"properties": {"role": {"const": "build"}, "model": {"pattern": "^(?:deepseek|openai|groq)/"}}}
+    },
     {
       "if": {"properties": {"provider": {"const": "rules"}}},
       "then": {"properties": {"role": {"enum": ["critic", "reviewer"]}, "model": {"const": "signal-v1"}}}

@@ -1,4 +1,4 @@
-//! Reference digests use compact sorted JSON from v0.3 directory() and
+//! Reference digests use compact sorted JSON from v0.4 directory() and
 //! profile(). The static provider descriptions contain no account data.
 use clap::Parser;
 use kryzz_core::{
@@ -30,12 +30,12 @@ fn resolve(args: &[&str]) -> Route {
 }
 
 #[test]
-fn directory_matches_v03_including_display_text_and_service_order() {
+fn directory_matches_v04_including_display_text_and_service_order() {
     let all = catalog(&Filter::default()).unwrap();
-    assert_eq!(all["count"], 40);
+    assert_eq!(all["count"], 41);
     assert_eq!(
         digest(&all),
-        "fa9aa521c9e2cf7d3c31b6f7f4db106c740a06aff500a3cfaa5039f219b8808c"
+        "50c5afd3d56d9ba68ea3e3c1f5d66692cf854ab4e5c0d0f1a86dfc6180a7b06d"
     );
     let additions = catalog(&Filter {
         new: true,
@@ -44,7 +44,7 @@ fn directory_matches_v03_including_display_text_and_service_order() {
     .unwrap();
     assert_eq!(
         digest(&additions),
-        "bd364df4d4d6ad588c9830079fa96ec236aea2cee8ec44d112128c3336d7988b"
+        "a6e24f190c0d16dda2c8290a3917bb7bf84543e61ec562e0bc0d9efe7dcf5749"
     );
     for role in Role::ALL {
         for via in [Via::Api, Via::Opencode] {
@@ -66,7 +66,7 @@ fn directory_matches_v03_including_display_text_and_service_order() {
     assert_eq!(open["count"], 33);
     assert_eq!(
         digest(&open),
-        "aaa78a28325dd1313ac1629615ae044695127f1bdda4c48c800476f824822e38"
+        "5fa529cf43b1b882396454a6f75c7864a479c83fd84056a4164dcd1b4c12dd6c"
     );
 }
 
@@ -106,13 +106,14 @@ fn directory_prefers_exact_ids_and_filters_before_search() {
 }
 
 #[test]
-fn all_documented_role_profiles_match_v03() {
+fn all_documented_role_profiles_match_v04() {
     let mut profiles = Vec::new();
     for p in registry() {
         for role in &p.roles {
             let mut args = vec![role.name(), &p.id];
             match p.id.as_str() {
                 "rules" | "manual" => {}
+                "native" => args.push("deepseek/demo"),
                 "opencode" => args.push("local/demo"),
                 _ => args.push("demo"),
             }
@@ -126,10 +127,10 @@ fn all_documented_role_profiles_match_v03() {
             }
         }
     }
-    assert_eq!(profiles.len(), 214);
+    assert_eq!(profiles.len(), 215);
     assert_eq!(
         digest(&profiles),
-        "eebf40e31291dd24c274e4e8760406b98a35949ed7d3d1a9644c94034207b014"
+        "35ff4dc30acc604a741ba26f8f7d1a94d332536e8c7757b351845d8c2cf4fab2"
     );
 }
 
@@ -174,7 +175,7 @@ fn routes_survive_reopening_without_permission_or_account_state() {
     let planned = plan(&selected, 3).unwrap();
     assert!(planned.requires_spend);
     assert_eq!(planned.invocations[0].route.service(), "fireworks");
-    assert_eq!(planned.invocations[0].engine, Engine::NativeOpenCode);
+    assert_eq!(planned.invocations[0].engine, Engine::StructuredOpenCode);
     assert_eq!(
         routes(&Project::open(dir.path(), "other").unwrap()).unwrap(),
         defaults
@@ -328,7 +329,7 @@ fn budget_counts_local_and_refuses_execution_even_with_search_selected() {
     let planned = plan(&selected, 1).unwrap();
     assert!(!planned.requires_spend);
     let job = &planned.invocations[0];
-    assert_eq!(job.engine, Engine::NativeOpenCode);
+    assert_eq!(job.engine, Engine::StructuredOpenCode);
     job.route.check_usage(19904, 4096, Duration::ZERO).unwrap();
     assert!(job.route.check_usage(19905, 4096, Duration::ZERO).is_err());
     assert!(job.route.check_usage(1, 4097, Duration::ZERO).is_err());

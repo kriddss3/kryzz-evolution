@@ -1,0 +1,53 @@
+command	rust_status	scope
+app panel	Subset	One JSON snapshot or bounded terminal refresh. Presentation and size bounds differ.
+app providers	Native	Same public v0.4 registry as the top-level command.
+app route	Native	Persist and validate one role preset. Includes native builder configuration only.
+app routes	Native	Revalidate all saved roles. Defaults remain manual, rules and rules.
+app handoff	Native	Manual and interactive Alibaba packets and separate operator preset. One native audit save.
+app cycle	Subset	Manual handoff and local rules only. No native, live, advisory-model or research execution.
+app native-runtime	Blocked	Separate OpenCode image and quota proof unavailable.
+app native-demo	Blocked	No separate six-turn engine fixture linked.
+app events	Subset	Redacted manual stage and verdict events, offset cursor and cycle ID. No live engine turns or tool events.
+app runtime	Native	Validate and pin trusted local Linux Node 24 image, metadata, worker and resource proof.
+app plan	Native	Freeze explicitly selected files, checks, private owner digest, split guards and engine fingerprint.
+app request	Subset	Manual packet, explicit card or read-only approved advice from another native project. Live model flags blocked.
+app check	Native	Fresh review after isolated grading. Preflight, owner checks, exact inventory and ticket checks.
+app approve	Native	Only an unchanged, passing candidate with matching report, origin and diff. Creates a separate tree.
+app rollback	Native	Restore selected frozen files into another new tree. Retain the decision record.
+app review	Native	Propose a lesson from an independent checked work run. Reference-assisted runs excluded.
+app pair	Native	Four blind, deterministic manual packets. Reserve distinct validation and holdout fingerprints.
+app score	Native	Seal all four trees before Docker grading. Only attested, non-sample improvements on both splits can qualify.
+app promote	Native	Recheck hashes, runtime, routing, complete per-check gains, provenance and version before activation.
+app reject	Native	Close proposed, eligible or measured-only app lessons.
+app revert	Native	Move back one approved app version or deactivate the first.
+app inspect	Subset	Native tickets, plans, runs, pairs, proposals, versions and manual cycles. No engine-session receipts.
+app status	Native	Local pins, pending tickets, runs, proposals, pairs, active versions and cycle states.
+app skills	Native	Read approved active app advice and evidence IDs.
+app search	Native	Retrieve by comma-separated tags under the 1,800-byte escaped advice budget.
+app demo	Subset	Two graded patches, proposal, export and restore. Automated export only for the exact public workshop.
+research	Blocked	No Parallel web, image or dry-run implementation. Explicit failure without opening a project.
+providers	Native	41 entries with exact ID, role, transport, search and new-service filters.
+demo	Native	Offline learning, protected regression rejection, fixture approval, fresh-process reuse and kiosk transfer.
+shell	Subset	Also the bare entry point. Native review offer, setup, help, routes, view and exit. Simplified prompting and quoting.
+desktop	Subset	Installed-file inspection with --check and optional --executable. Legacy marker inspection only. No launch.
+status	Native	Native state path, summaries and recent audit entries.
+task	Subset	Pin exact suite bytes and evaluator. Strict supported task shapes.
+extract	Subset	Plain supported Python function text, simple module comments and initial docstring.
+run	Subset	Repair, fixture and manual training, explicit manual card, patch export. No Codex or live mode.
+review	Native	Propose from training evidence with a suggested tactic, operator lesson, reviewed reference or fixed tactic.
+evolve	Subset	Matched repair or fixture trials with final retirement. No Codex or manual model comparison.
+benchmark	Subset	Single-use validation-only offline pilot. No live backend.
+gamekit-pilot	Blocked	No live signed-in engine or private-card exposure. The parser rejects this command.
+inspect	Subset	Native records, candidates, tickets, suites and version history. No live pilot receipts.
+approve	Native	Explicit acceptance after checking current evidence and gate eligibility.
+reject	Native	Close pending function proposals. Resume before changing stopped state.
+rollback	Native	Earlier approved version, optionally --to 0. Keeps history.
+remember	Native	Bounded, inert, project-local notes.
+forget	Native	Remove by one-based note position.
+skills	Native	Active function versions, history counts, candidates and synthetic card summary.
+search	Native	Relevant active advice, candidates and pinned public synthetic cards.
+import result	Subset	Single-use ticket, bounded function checker and optional diff. No host Python execution.
+import seed	Native	Inert reviewed JSONL with independent pins, quarantine, duplicates and conflicts.
+import gamekit	Native	Exact public synthetic pin only. No card pack bundled.
+stop	Native	Set STOP. Checked during work, worker transport and before ledger saves.
+resume	Native	Clear STOP explicitly. A sealed trial remains consumed.

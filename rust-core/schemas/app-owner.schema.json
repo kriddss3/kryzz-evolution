@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Kryzz app owner manifest",
-  "description": "Private requirements for app plan. The CLI also verifies UTF-8 byte limits, protected paths, case collisions, file membership, distinct check IDs, secrets and split isolation.",
+  "description": "Private requirements for app plan. Work plans support individual requests. Validation and holdout plans support blind pairs. Rust rechecks UTF-8 byte limits, protected paths, case collisions, file membership, distinct check IDs, secret patterns and split isolation before grading.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "id", "split", "goal", "steps", "tags", "files", "editable", "build", "checks"],

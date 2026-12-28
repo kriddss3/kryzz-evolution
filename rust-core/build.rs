@@ -19,7 +19,16 @@ fn include(h: &mut Sha256, p: &Path) {
 }
 fn main() {
     let mut h = Sha256::new();
-    for name in ["src", "data", "Cargo.toml", "Cargo.lock", "build.rs"] {
+    for name in [
+        "src",
+        "data",
+        "Cargo.toml",
+        "Cargo.lock",
+        "build.rs",
+        "../skills-core/src",
+        "../skills-core/data",
+        "../skills-core/Cargo.toml",
+    ] {
         println!("cargo:rerun-if-changed={name}");
         include(&mut h, Path::new(name));
     }

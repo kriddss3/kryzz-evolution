@@ -1,93 +1,135 @@
-# Kryzz Evolution 0.3.0-rust.1 • verification and parity
+# Kryzz Evolution 0.4.0-rust.2 · verification and parity
 
-**Result** — The offline learning workflow runs in Rust, including the CLI, function checker, persisted evidence, comparison gate, approval, restart and rollback. The release is a staged implementation. App execution and the live engine integrations remain disabled. Python, the desktop launcher and their state formats are unchanged.
+**Staged Rust preview.** The core implements offline learning, manual browser-app cycles, Docker grading, paired promotion and shared reference management. Keep existing production defaults. Automatic model execution, native OpenCode, Parallel and the desktop launcher are outside this tested scope.
 
-## What was verified
+## Results from this build
 
 | Check | Observed result |
 |---|---|
-| Linux x86-64 release | Static PIE, 4,633,880 bytes. No dynamic libraries required. Rust 1.88.0, target `x86_64-unknown-linux-musl`. |
-| Executable SHA-256 | `0403f967c2976c3f515f3c84129b4ff709477319ee33025be7eeac4f78dc9985` |
-| Rust suite | 70 passed, 0 failed, 0 ignored on Linux. Includes 3 snapshot units and 67 integration tests. |
-| Formatting and lint | `cargo fmt --all -- --check` and Clippy with warnings denied passed. |
-| Windows | All targets passed `cargo check` and Clippy for `x86_64-pc-windows-gnu`. No Windows executable, installer or Windows runtime test. |
-| Differential CLI run | 135 of 135 exit codes matched. All 100 JSON receipts matched after normalization. The other 35 calls blocked on both sides. All 16 patch files and both demo suites matched byte for byte. |
-| Snapshot differential run | All 17 normalized JSON documents matched for the public workshop. All six frozen files were byte-identical. Manual packets, separate operator handoff, pending ticket membership and an explicit synthetic card were checked. |
-| Desktop consumer probe | 16 tests passed on an isolated bridge adaptation. One test tied to the Python command line was excluded and a native route round trip was added. No desktop source or release was updated. |
-| Provider registry | All 40 public records matched the v0.3 catalog digest. 214 role profiles matched the reference digest. The new-service filter returned 31 OpenCode routes. |
-| Schemas | Seven JSON Schema Draft 2020-12 documents passed meta-validation. Positive fixtures included 26 persisted runs or proposals and five suites. Negative tests rejected 21 altered evidence cases and five malformed suites. The route schema also accepted 214 profiles and rejected 21 invalid variants. |
+| Linux executable | `x86_64-unknown-linux-musl`, static PIE, 9,506,528 bytes. No ELF interpreter. Rust 1.91.1. |
+| Executable SHA-256 | `a88b653748a15bf126a5aa1b565c2f25dafbd1862bc54fe8cd87e57be5ec81cd` |
+| Native Rust suite | 94 ordinary tests passed. All 9 opt-in Docker tests also passed. 103 distinct passing tests, zero failures in the final runs. |
+| Build and lint | Locked, offline build after dependency fetch. Formatting and Linux Clippy passed with warnings denied. |
+| Windows build checks | All targets checked and linted for `x86_64-pc-windows-gnu`. No Windows link, execution, desktop installer or Docker Desktop verification. |
+| Function CLI comparison | 135 of 135 exit codes and 100 of 100 normalized receipts matched. Both CLIs blocked the remaining 35 calls. All 16 patch files and both demo suites matched byte for byte. |
+| App plan and request comparison | 17 normalized JSON documents and all 6 frozen files matched. Request hashes and pending membership checked. No runtime meant exit 2, no code execution and no review export. |
+| Docker CLI comparison | 29 of 29 exits and normalized receipts matched. All 44 compared files matched byte for byte. Includes handoff, cycle, event cursors, sealed evaluation, promotion, reversion, rejection, export and restoration. |
+| Workshop | Both the native and reference demos scored 6/8 then 8/8. The static release ran again with an empty PATH. The fixed candidate and restored source hashes matched the fixture. |
+| Providers | All 41 public entries, added-service and OpenCode filters and 215 role presets matched canonical reference hashes. Native provider planning accepted three service prefixes. No model or search calls. |
+| Skill manager | 11 bundled documents. Library and shell tests covered separate scopes, import, approval, enable, change, rollback, update pinning, explicit context and read-only native lesson history. |
+| Real terminal | Linux pseudo-terminal exercised bare startup and `shell`. Each offered review once. Declining left no proposal. Accepting offered the newer inbox version and retained the active version. Approval disabled the new version. Redirected input produced no offer. |
+| Schema validation | All 10 schema documents passed Draft 2020-12 meta-validation. Checked 267 positive and 46 negative instances across function, app, route, library and event shapes, plus 17 library responses during the terminal rehearsal. |
+| Desktop consumer preview | 16 tests passed against a temporary adapted consumer. One Python-specific process invocation test was filtered. The consumer changed only in scratch, outside the archive. |
 
-The CLI was run in separate processes with a deliberately unusable PATH and a fresh private home. The synthetic label fixture went from 0/1 to 1/1 on training and from 1/3 to 3/3 on both validation and final checks. A harmful rewrite lost the protected level task and stopped before holdout. The good rule was retrieved after a native process restart and on a separate kiosk task. The desktop retry fixture went from 7/10 to 10/10, then returned to 7/10 after rollback. These are deterministic fixture results. They establish no statistical or model-quality claim.
+The desktop consumer probe redirected the process constructor to the static executable, accepted the v0.4 version, recognized `native` in the transport list and expected 41 entries. It exercised load, saved routes, failed checks, comparison, interruption, approval, rejection, diff expansion, rollback and foreign-suite rejection. The existing desktop still needs a reviewed integration. Its previous version check and provider parser cannot be assumed compatible.
 
-The [command trace](verification/command-trace.tsv) gives the arguments, expected and observed exit codes, and comparison for each differential step. [Machine-readable totals](verification/parity.json) bind the run to the release executable. The function scenarios used 32 calls for labels, 31 for thresholds, 31 for the pilot, 31 for retry, eight for manual exchange and two for demo. Exit codes were 87 successful, 13 verified failures or gate rejections and 35 blocks. The trace uses symbolic IDs and shortened fixture names. Blocked stderr wording was excluded.
+## Reference and comparison method
 
-For JSON comparisons, IDs were mapped by creation order and references, paths by temporary root, and dashboard runs by mapped ID. The comparison normalized timestamps, measured durations, runtime pins and context identifiers. It independently recomputed candidate, configuration and evidence hashes before normalizing derived hashes. It checked that every arm's pass flag matched its full Boolean vector. It also compared a manual request with its ticket normalized. The workshop comparison normalized ticket IDs, timestamps, runtime and context hashes, recomputed packet hashes and checked ticket membership separately. The fixed patch produced candidate digest `b7520aa24827bacffb59dab162fc3a3f84d35bdf9e8bafb94b97dddeab562023`. The native verifier returned an ungraded preflight. `app check` exited 2 with no review directory, code execution or ticket consumption.
+The command inventory comes from the v0.4 parser at public source revision `aa5305181afe6a7db8629891cf7e0b50f15a98b0`. The comparisons ran public reference modules on Python 3.12.14 separately from the Rust executable. Only public synthetic examples, the workshop and the desktop retry fixture were used. The earlier 153-test count, including 5 Docker tests, describes the v0.3 Python suite. The Rust test count is separate. No claim is made that every Python test was ported or rerun.
 
-The desktop probe used the supplied desktop's catalog and diff code, plus a temporary bridge copy with its process constructor redirected to the release executable and an empty environment. The original harness-presence check was retained after the first experimental redirect omitted it and failed that guard test. The final probe covered load, route save, failed run, comparison, interruption and resume, approval, rejection, diff expansion, replay, rollback and foreign-suite rejection. The shipping desktop still invokes Python. This probe demonstrates the JSON boundary, without claiming installer or GUI integration.
+* [Function trace](verification/command-trace.tsv) and [totals](verification/parity.json) cover labels, thresholds, a pilot, retry, manual handoff and demo. The native subprocess received an unusable PATH. IDs were mapped by creation and references, paths by temporary root and run lists by mapped ID. The comparator normalized clocks, elapsed measurements, engine pins and context IDs. It checked candidate, pair configuration and evidence hashes before normalizing derived values. It also checked each arm verdict against its Boolean vector. Stderr wording was excluded.
+* [App trace](verification/app-command-trace.tsv) and [file digests](verification/app-parity.json) cover two test-only task variations, capacities 13 and 17. They derive from the public workshop, with distinct source and call fingerprints. The synthetic responder supplied handwritten baseline and corrected answers. An operator-attestation flag exercised the eligible path. This measures the gate, with no evidence of model improvement. The release used an empty PATH and a trusted installed Docker CLI at a fixed absolute path.
+* The app comparison normalized minted work IDs, UTC timestamps, local root guards, engine and context fingerprints, elapsed time and derived receipt seals. It recomputed the public request digest, proposal hash and sealed pair hash where present. Each review report was compared with its own stored receipt. The runtime image, worker, candidate hashes, diffs, Boolean checks, gains, losses, packet IDs and four blind packet files were compared directly.
+* App event tests covered latest and pinned cycle reads, pagination, failed verdicts, blocked attempts and rejection of unexpected data even in a checksummed ledger. The manual feed has no model or tool events. A hard process kill can leave a stale stage.
+* Native tests exercised stale owner, source, worker, approval and reference pins, case collisions, protected paths, symlink and hard-link rejection, malformed or swapped replies, tampered review artifacts, repeated ticket use, changed trial context and protected regressions. A STOP issued after the durable four-answer seal left the pair incomplete. Resume and another score request could not reopen it.
 
-## Exact v0.3 command inventory
+## Sandbox evidence and trust boundary
 
-Each v0.3 leaf command appears below. **Native** means implemented locally for the stated contract. **Subset** identifies restrictions or user-visible differences. **Blocked** means no execution path. The Rust parser rejects unavailable commands and live flags with exit 2. The table describes capability, independent of the number of scenarios exercised.
+The test host used rootless Docker 29.9.2 with no cgroup driver. A disposable local test image was assembled from the available Node v24.22.3 binary, `prlimit` and their shared libraries. Neither that image nor Docker is bundled. The local test tag in the trace is illustrative. The exact image and proof are recorded in [the app comparison](verification/app-parity.json).
 
-| v0.3 command | Rust status | Scope and differences |
+The CLI pinned the local image ID, inspected its configuration, supplied an empty Docker configuration and environment, and forced the fixed local daemon socket. There was no image pull, network, host volume, IPC, host JavaScript evaluation or model access. Every observation used a fresh container with a read-only root, all capabilities dropped, no new privileges and a fixed `prlimit` and Node entry point. The exact worker SHA-256 was `5e260e85ed88ed54d548262cad653f511ae9b75c0d9989ac1be7e78f5f90ddcb`.
+
+The worker checked UID 65534, seccomp filtering, privilege state, denied child processes, worker threads and ordinary filesystem access. It checked soft and hard limits of 4 CPU seconds, 64 descriptors, 16 processes, 805,306,368 bytes of address space, zero file growth and zero core size. Output is limited to 65,536 bytes per observation. The tests rejected a forbidden module import, inaccessible host globals and oversized output. An image digest establishes identity after binding. The operator must trust the image, daemon, CLI installation and local filesystem. These results provide no aggregate cgroup proof for a live native engine.
+
+## All 52 reference leaf commands
+
+**33 Native, 15 Subset, 4 Blocked.** These labels describe implemented scope. They do not claim identical formatting, error wording, storage, Unicode behavior or exhaustive parity. A native command runs the stated workflow in this core. The grader uses Docker for isolated observations. A subset has listed restrictions. A blocked command returns exit 2. See the [machine-readable inventory](verification/command-coverage.tsv).
+
+| v0.4 command | Rust status | Scope and differences |
 |---|---|---|
-| no command, `shell` | Subset | Interactive terminal with setup, help, palette, routes, view and exit. Simplified formatting and quoting. |
-| `desktop` | Subset | `--check` and optional absolute `--executable` only. No launch. The version field names the Rust build. |
-| `providers` | Native | Offline search, role, transport and new-provider filters. |
-| `demo` | Native | Fresh synthetic project, rejection, explicit demo-only approval, subprocess reuse and transfer. |
-| `status` | Native | JSON dashboard with native state path, engine pin and audit events. |
-| `task` | Subset | Pins suite bytes and native engine. Validates supported shapes during registration. |
-| `extract` | Subset | Plain local .py module with supported functions, simple comments and optional first-line docstring. |
-| `run` | Subset | Training only. Repair, fixture, manual, explicit manual card, new diff and selected-module exports. No Codex or live mode. |
-| `review` | Native | Suggested tactic, explicit tactic, operator lesson or relevant reviewed reference. Advice alone cannot qualify offline. |
-| `benchmark` | Subset | One matched offline pilot per proposal. No live backend. |
-| `evolve` | Subset | Offline paired repair or fixture arms. No Codex or manual comparisons. |
-| `gamekit-pilot` | Blocked | Requires a live signed-in engine and private-card sharing. |
-| `inspect` | Subset | Native receipts, suites, tickets, skill history, candidates, quarantine and pinned card. No live pilot receipts. |
-| `approve` | Native | Explicit promotion after evidence, context, version and gate revalidation. |
-| `reject` | Native | Closes proposed, evaluating or eligible function lessons. Resume first if stopped. |
-| `rollback` | Native | Previous version or explicit earlier `--to`, including 0. |
-| `remember`, `forget` | Native | Six bounded project notes and one-based removal. |
-| `skills` | Native | Active function versions, history counts, candidates, quarantine and synthetic card summary. |
-| `search` | Native | Exact active tags, `--candidates` or pinned sample `--gamekit`. Complete reference-array byte cap. |
-| `import result` | Subset | One-use verified manual ticket. Strictly bounded checker shapes only. |
-| `import seed` | Native | Inert audited JSONL, independent digest pin, quarantine, duplicate and conflict checks. |
-| `import gamekit` | Native | Exact public one-card synthetic pack only. The pack is intentionally omitted from the distribution. |
-| `stop`, `resume` | Native | Project marker checked at work and save boundaries. No live child jobs to signal. |
-| `app providers` | Native | Same registry as the top-level command. |
-| `app route`, `app routes` | Native | Persist settings and check role, model, endpoint, port and ceilings. No credentials or authority stored. |
-| `app panel` | Subset | JSON snapshot and bounded human refresh with `--ascii`, `--width` and `--watch`. Different terminal presentation. |
-| `app plan` | Native | Explicit source selection, owner constraints, path safety, exact frozen tree and pins. |
-| `app request` | Subset | Manual packet, optional explicit synthetic card. No live request or `--from-project` advice. |
-| `app handoff` | Subset | Manual and interactive Alibaba presets, two separate exports. One native audit revision. |
-| `app check` | Blocked | Validates input then refuses grading. No trusted sandbox adapter. |
-| `app status`, `app inspect` | Subset | Plans, pending tickets and available native app records. No graded runs or live cycles can be created. |
-| `app skills`, `app search` | Subset | Read-only app skill projection. Empty in native projects until app promotion exists. |
-| `app runtime`, `app cycle`, `app demo` | Blocked | No Docker proof, runtime pin, generated-code execution, build cycle or workshop grading. |
-| `app approve`, `app rollback` | Blocked | No verified app export or restoration. Function skill approval and rollback remain available. |
-| `app review`, `app pair`, `app score` | Blocked | App lesson creation, four-packet comparison and sealed grading remain on v0.3. |
-| `app promote`, `app reject`, `app revert` | Blocked | No native app lesson lifecycle transitions. |
+| `app panel` | Subset | One JSON snapshot or bounded terminal refresh. Presentation and size bounds differ. |
+| `app providers` | Native | Same public v0.4 registry as the top-level command. |
+| `app route` | Native | Persist and validate one role preset. Includes native builder configuration only. |
+| `app routes` | Native | Revalidate all saved roles. Defaults remain manual, rules and rules. |
+| `app handoff` | Native | Manual and interactive Alibaba packets and separate operator preset. One native audit save. |
+| `app cycle` | Subset | Manual handoff and local rules only. No native, live, advisory-model or research execution. |
+| `app native-runtime` | Blocked | Separate OpenCode image and quota proof unavailable. |
+| `app native-demo` | Blocked | No separate six-turn engine fixture linked. |
+| `app events` | Subset | Redacted manual stage and verdict events, offset cursor and cycle ID. No live engine turns or tool events. |
+| `app runtime` | Native | Validate and pin trusted local Linux Node 24 image, metadata, worker and resource proof. |
+| `app plan` | Native | Freeze explicitly selected files, checks, private owner digest, split guards and engine fingerprint. |
+| `app request` | Subset | Manual packet, explicit card or read-only approved advice from another native project. Live model flags blocked. |
+| `app check` | Native | Fresh review after isolated grading. Preflight, owner checks, exact inventory and ticket checks. |
+| `app approve` | Native | Only an unchanged, passing candidate with matching report, origin and diff. Creates a separate tree. |
+| `app rollback` | Native | Restore selected frozen files into another new tree. Retain the decision record. |
+| `app review` | Native | Propose a lesson from an independent checked work run. Reference-assisted runs excluded. |
+| `app pair` | Native | Four blind, deterministic manual packets. Reserve distinct validation and holdout fingerprints. |
+| `app score` | Native | Seal all four trees before Docker grading. Only attested, non-sample improvements on both splits can qualify. |
+| `app promote` | Native | Recheck hashes, runtime, routing, complete per-check gains, provenance and version before activation. |
+| `app reject` | Native | Close proposed, eligible or measured-only app lessons. |
+| `app revert` | Native | Move back one approved app version or deactivate the first. |
+| `app inspect` | Subset | Native tickets, plans, runs, pairs, proposals, versions and manual cycles. No engine-session receipts. |
+| `app status` | Native | Local pins, pending tickets, runs, proposals, pairs, active versions and cycle states. |
+| `app skills` | Native | Read approved active app advice and evidence IDs. |
+| `app search` | Native | Retrieve by comma-separated tags under the 1,800-byte escaped advice budget. |
+| `app demo` | Subset | Two graded patches, proposal, export and restore. Automated export only for the exact public workshop. |
+| `research` | Blocked | No Parallel web, image or dry-run implementation. Explicit failure without opening a project. |
+| `providers` | Native | 41 entries with exact ID, role, transport, search and new-service filters. |
+| `demo` | Native | Offline learning, protected regression rejection, fixture approval, fresh-process reuse and kiosk transfer. |
+| `shell` | Subset | Also the bare entry point. Native review offer, setup, help, routes, view and exit. Simplified prompting and quoting. |
+| `desktop` | Subset | Installed-file inspection with --check and optional --executable. Legacy marker inspection only. No launch. |
+| `status` | Native | Native state path, summaries and recent audit entries. |
+| `task` | Subset | Pin exact suite bytes and evaluator. Strict supported task shapes. |
+| `extract` | Subset | Plain supported Python function text, simple module comments and initial docstring. |
+| `run` | Subset | Repair, fixture and manual training, explicit manual card, patch export. No Codex or live mode. |
+| `review` | Native | Propose from training evidence with a suggested tactic, operator lesson, reviewed reference or fixed tactic. |
+| `evolve` | Subset | Matched repair or fixture trials with final retirement. No Codex or manual model comparison. |
+| `benchmark` | Subset | Single-use validation-only offline pilot. No live backend. |
+| `gamekit-pilot` | Blocked | No live signed-in engine or private-card exposure. The parser rejects this command. |
+| `inspect` | Subset | Native records, candidates, tickets, suites and version history. No live pilot receipts. |
+| `approve` | Native | Explicit acceptance after checking current evidence and gate eligibility. |
+| `reject` | Native | Close pending function proposals. Resume before changing stopped state. |
+| `rollback` | Native | Earlier approved version, optionally --to 0. Keeps history. |
+| `remember` | Native | Bounded, inert, project-local notes. |
+| `forget` | Native | Remove by one-based note position. |
+| `skills` | Native | Active function versions, history counts, candidates and synthetic card summary. |
+| `search` | Native | Relevant active advice, candidates and pinned public synthetic cards. |
+| `import result` | Subset | Single-use ticket, bounded function checker and optional diff. No host Python execution. |
+| `import seed` | Native | Inert reviewed JSONL with independent pins, quarantine, duplicates and conflicts. |
+| `import gamekit` | Native | Exact public synthetic pin only. No card pack bundled. |
+| `stop` | Native | Set STOP. Checked during work, worker transport and before ledger saves. |
+| `resume` | Native | Clear STOP explicitly. A sealed trial remains consumed. |
 
-The two additional Rust commands are `app engine-plan` for read-only invocation and spend planning and `app validate-reply` for ungraded structural verification. Live OpenCode, provider HTTP transport, Codex and Claude invocation, tool-loop events and Parallel web or image search remain unavailable. The default engine enum selects native OpenCode. The initial saved-role defaults preserve manual build and offline reviewers. The skill catalog interface can project approved function references. It has no tool authority or external discovery.
+## Rust-specific additions
 
-## Reference test coverage
+These commands and options are separate from the reference counts.
 
-Discovery found 153 tests in the supplied v0.3 public source. Five require Docker. The reference inventory and Rust test count measure different suites. The 70 Rust tests combine multiple cases in some tests and add Rust-specific negative tests. The comparison harness used only supplied public inputs and was kept outside the distributable.
+| Surface | Availability |
+|---|---|
+| `library list`, `show`, `reference`, `launch` | Local inventory, scopes, body, version, provenance, license notices and launch snapshot. |
+| `library make`, `stage`, `review`, `approve`, `dismiss` | Create-only drafts and digest-bound proposals. A new installation or approved update starts disabled. |
+| `library enable`, `disable`, `pin`, `unpin`, `rollback`, `remove` | Digest-bound actions on the appropriate reference namespace. No learned-state mutation. |
+| `library settings`, `check` | Offline by default. The opt-in public GitHub metadata path belongs to the shared manager and was not exercised online. |
+| `--skill` | Manual function and app request or handoff only. Enabled documents require explicit selection. Their versions are revalidated. Assisted runs are excluded from learning. |
+| `app validate-reply` | Structural and scope checks without grading or ticket consumption. |
+| `app engine-plan` | Role and step budgeting. Automatic execution is reported as blocked. |
 
-| Public v0.3 module | Cases | Native checks and remaining gaps |
-|---|---:|---|
-| test_evolution | 28 | Learning, scopes, versions, protected carry-forward, attribution, interrupted holdout burn, per-check veto and byte caps in learning, evaluator and CLI tests. Narrower parser. |
-| test_boundaries | 29 | Manual ticket, redaction, file, seed, demo and argument checks. No live protocol doubles, subprocess kill or paid usage tests. |
-| test_apps | 26 | Snapshot policy, drift, manual handoff and reply preflight. App lifecycle and three Docker tests remain outside this port. |
-| test_catalog | 41 | Full offline directory and validated profile comparisons. No 31 simulated remote service flows or mixed Docker cycle. |
-| test_routes | 17 | Configuration, spend planning, budgets, dashboard and terminal checks. No transport, automatic cycles or three-route Docker test. |
-| test_desktop | 8 | Metadata-only inspection and a separate consumer probe. Launcher behavior is outside the crate. |
-| test_cards | 4 | Exact synthetic pin and manual packet checked separately against reference. No private pack or text-aware pilot. |
+The shared dependency remains unchanged. The adapter checks the actual project path, rejects legacy SQLite state and sidecars before calling the manager and uses `Project::open_read` for native task and app lessons. It never constructs a legacy database. The manager still includes its own file-existence check. The project ledger and the shared library store are separate. Settings checks and scans are separate operations. Use trusted private directories and avoid concurrent changes to settings or inbox files during review. Neither file checksums nor version pins protect against hostile administrators.
 
-## Reproduction and limits
+## Reproduction
 
-Run `cargo test --locked`, `cargo fmt --all -- --check` and `cargo clippy --locked --all-targets -- -D warnings` from the extracted source. With targets installed, use `cargo check --locked --all-targets --target x86_64-pc-windows-gnu` and `cargo build --locked --release --target x86_64-unknown-linux-musl`. The supplied release used cached dependencies, offline mode and path remapping. Its SHA-256 identifies these exact bytes. Rebuilds can differ by toolchain or build path.
+Use the verified sibling `skills-core/` source. Run the first command from the repository root. The last line requires a trusted local Node 24 image already installed. Choose its local tag explicitly.
 
-The public source archive used for comparison had SHA-256 `e844c77119c3f15e2cc62b1be5a4cb1d01b511ca85fe803ae2fbe72a8e0363a0`. The supplied desktop source archive had SHA-256 `a5ef6417f98ac5dad2ceb8053b65c152f7ad5e9a72bd63e8e952c18df2332f8a`. Python 3.12.14 served only as the external v0.3 test oracle. No Python sources or interpreter ship as the Rust implementation. No live provider, paid model, Docker grading, public deployment or repository push was performed.
+```sh
+sha256sum -c rust-core/verification/skills-dependency.sha256
+cd rust-core
+cargo fetch --locked
+cargo fmt --all --check
+cargo clippy --offline --locked --all-targets -- -D warnings
+cargo test --offline --locked
+KRYZZ_TEST_IMAGE=node:24-bookworm cargo test --offline --locked -- --ignored --test-threads=1
+```
 
-Rust keeps a separate local JSON ledger. It does not read or convert v0.3 SQLite state. Linked paths, malformed stored roles, unknown providers, unsupported checker syntax and unavailable execution boundaries fail closed. The manual v0.3 prompt retains a broader list of operations than the native checker accepts. See the README for the supported forms, Unicode caveat and local trust assumptions. Credential screening is heuristic. Independent review is still required before sharing a packet or applying a patch.
+The verification build used Rust 1.91.1 and Zig 0.14.1 as the cross C toolchain for the bundled dependencies. With appropriate targets and C toolchains, run `cargo check --locked --all-targets --target x86_64-pc-windows-gnu` and `cargo build --locked --release --target x86_64-unknown-linux-musl`. The supplied executable uses build-path remapping. Hashes describe this artifact, with no guarantee of bit-identical builds on other hosts.
+
+The source archive contains only `rust-core/`. The runtime archive contains the executable, documentation, verification records, schemas, public fixtures, licenses and checksums. Neither contains a private ledger, user credentials, provider session, live result, personal skill, external engine, Python implementation or installer. Keep this preview separate from production defaults until the outstanding workflows and launchers have been verified.

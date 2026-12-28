@@ -49,7 +49,7 @@ pub(super) fn panel(cli: &Cli, cmd: &Cmd, watch: u64, width: usize, ascii: bool)
                 ));
             }
         }
-        line("Manual exchange only. App grading is disabled.".into());
+        line("Manual exchange / Docker requires a verified runtime".into());
         io::stdout().flush()?;
         let left = end.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -118,6 +118,7 @@ pub(super) fn render(cmd: &Cmd, r: &Value, as_json: bool) -> Result<()> {
     }
     let text = |k: &str| r[k].as_str().unwrap_or("");
     match cmd {
+        Cmd::Library(_) => library::render(r)?,
         Cmd::Status => {
             let status = if r["stopped"] == true {
                 "STOPPED"
@@ -281,6 +282,9 @@ pub(super) fn shell(cli: Cli) -> Result<u8> {
         report(execute(argv, false));
     };
     println!("Kryzz Evolution   •   Offline Rust core   •   ? for commands");
+    if library::startup(&home, project).is_err() {
+        eprintln!("Skill review unavailable. Use library list to inspect the local registry.");
+    }
     send(vec!["status".into()]);
     loop {
         let line = prompt(project)?;

@@ -1,0 +1,30 @@
+arguments	python_exit	rust_exit	comparison
+app runtime --image kryzz-test:node24	0	0	equal
+app plan workshop/owner.json workshop/source --out work	0	0	equal
+app handoff work --out jobs	0	0	equal
+app cycle work --answer answer.json --out session --max-calls 0	1	1	equal
+app events	0	0	equal
+app events @cycle --after 2	0	0	equal
+app events @cycle --after 3	0	0	equal
+app inspect @cycle	1	1	equal
+app inspect @run	1	1	equal
+app inspect @lesson	0	0	equal
+app status	0	0	equal
+app plan validation.json src-validation --out validation	0	0	equal
+app plan holdout.json src-holdout --out holdout	0	0	equal
+app pair @lesson validation holdout --out blind	0	0	equal
+app inspect pair-208423ad2e5d	0	0	equal
+app score pair-208423ad2e5d validation holdout answers --attest-matched --model synthetic	0	0	equal
+app inspect pair-208423ad2e5d	0	0	equal
+app promote @lesson	0	0	equal
+app skills	0	0	equal
+app search quantity	0	0	equal
+app revert quantity	0	0	equal
+app skills	0	0	equal
+app review @run	0	0	equal
+app reject @extra	0	0	equal
+app status	0	0	equal
+app request work --out fixed-request.json	0	0	equal
+app check work fixed-answer.json --out fixed	0	0	equal
+app approve work fixed --out approved	0	0	equal
+app rollback work @fixed --out restored	0	0	equal

@@ -96,7 +96,7 @@ fn desktop_bridge_sequence_has_matching_receipts_diffs_and_exit_codes() {
     let version = command(&d, "lab").arg("--version").output().unwrap();
     assert!(String::from_utf8(version.stdout)
         .unwrap()
-        .starts_with("0.3."));
+        .starts_with("0.4."));
     let pin = cli(&d, &["task", RETRY], 0);
     assert_eq!(pin["sha256"], sha(include_bytes!("fixtures/retry.json")));
     let first = d.path().join("first.diff");
@@ -191,10 +191,19 @@ fn provider_settings_are_offline_and_unknown_or_live_routes_block() {
     );
     assert_eq!(
         cli(&d, &["app", "engine-plan"], 0)["invocations"][0]["engine"],
-        "native_opencode"
+        "structured_open_code"
     );
     cli(&d, &["app", "engine-plan", "--max-calls", "0"], 2);
-    cli(&d, &["app", "runtime"], 2);
+    cli(
+        &d,
+        &[
+            "app",
+            "runtime",
+            "--image",
+            "kryzz-test:missing-image-for-rejection",
+        ],
+        2,
+    );
     cli(
         &d,
         &[
@@ -455,4 +464,60 @@ fn app_plan_refuses_state_under_selected_source_before_creating_directories() {
     );
     assert_eq!(o.status.code(), Some(2));
     assert!(!root(&d).exists());
+}
+
+#[test]
+fn reference_assisted_manual_run_needs_explicit_budget_and_never_enters_learning() {
+    let d = tempfile::tempdir().unwrap();
+    let request = d.path().join("public.json");
+    let answer = d.path().join("answer.json");
+    let packet = [
+        "run",
+        LIMITS,
+        "eligible",
+        "--backend",
+        "manual",
+        "--skill",
+        "builtin/plan",
+        "--out",
+        s(&request),
+    ];
+    cli(&d, &["task", LIMITS], 0);
+    cli(
+        &d,
+        &["run", LIMITS, "eligible", "--skill", "builtin/plan"],
+        2,
+    );
+    cli(&d, &[&packet[..], &["--skill-tokens", "1"]].concat(), 2);
+    assert!(!request.exists());
+    let ticket = cli(&d, &[&packet[..], &["--skill-tokens", "2000"]].concat(), 0);
+    let public = parse(&fs::read(request).unwrap()).unwrap();
+    let prompt = public["prompt"].as_str().unwrap();
+    assert!(prompt.contains("builtin/plan") && prompt.contains("untrusted-data"));
+    fs::write(
+        &answer,
+        json!({"ticket":ticket["ticket"],"code":FIX}).to_string(),
+    )
+    .unwrap();
+    let args = ["import", "result", LIMITS, s(&answer)];
+    let hash = cli(&d, &["library", "show", "builtin/plan"], 0)["sha256"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    cli(
+        &d,
+        &["library", "disable", "builtin/plan", "--expect", &hash],
+        0,
+    );
+    cli(&d, &args, 2);
+    cli(
+        &d,
+        &["library", "enable", "builtin/plan", "--expect", &hash],
+        0,
+    );
+    let row = cli(&d, &args, 0);
+    assert_eq!(row["prompt_sha256"], sha(prompt));
+    assert_eq!(row["library_keys"], json!(["builtin/plan"]));
+    cli(&d, &["review", id(&row)], 2);
+    cli(&d, &args, 2);
 }

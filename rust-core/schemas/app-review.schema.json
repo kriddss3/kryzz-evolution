@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz immutable manual app review report",
+  "description": "A checked or failed report. The CLI also recomputes digests, validates the owner check set and compares against the native ledger before exporting.",
+  "type":"object","additionalProperties":false,
+  "required":["id","task","tags","ticket","at","backend","manifest","source","candidate","diff","changes","used","card","cycle","context","signals","status","runtime","worker","checks","passed","wall_ms"],
+  "properties":{
+    "id":{"type":"string","pattern":"^app-[0-9a-f]{10}$"},
+    "task":{"$ref":"#/$defs/id"},
+    "tags":{"type":"array","minItems":1,"maxItems":10,"uniqueItems":true,"items":{"$ref":"#/$defs/id"}},
+    "ticket":{"type":"string","pattern":"^job-[0-9a-f]{10}$"},
+    "at":{"type":"string","format":"date-time"},"backend":{"const":"manual"},
+    "manifest":{"$ref":"#/$defs/hash"},"source":{"$ref":"#/$defs/hash"},"candidate":{"$ref":"#/$defs/hash"},
+    "diff":{"$ref":"#/$defs/hash"},"context":{"$ref":"#/$defs/hash"},
+    "changes":{"type":"array","minItems":1,"maxItems":12,"uniqueItems":true,"items":{"type":"string","maxLength":170}},
+    "used":{"type":"array","items":{"type":"string"}},
+    "card":{"type":["string","null"]},"from_project":{"$ref":"#/$defs/id"},
+    "library_keys":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^(builtin|installed)/[a-z0-9][a-z0-9._-]*$"}},
+    "library_sha256":{"$ref":"#/$defs/hash"},
+    "cycle":{"type":["string","null"],"pattern":"^cycle-[0-9a-f]{10}$"},
+    "signals":{"type":"array","minItems":1,"items":{"enum":["bounds","input","integration","render","state"]}},
+    "status":{"enum":["checked","failed"]},
+    "runtime":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"worker":{"$ref":"#/$defs/hash"},
+    "checks":{"type":"object","minProperties":3,"maxProperties":25,"required":["build"],
+      "propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"type":"boolean"}},
+    "passed":{"type":"boolean"},"wall_ms":{"type":"number","minimum":0}
+  },
+  "dependentRequired":{"library_keys":["library_sha256"],"library_sha256":["library_keys"]},
+  "if":{"properties":{"passed":{"const":true}}},
+  "then":{"properties":{"status":{"const":"checked"},"checks":{"additionalProperties":{"const":true}}}},
+  "else":{"properties":{"status":{"const":"failed"},"checks":{"not":{"additionalProperties":{"const":true}}}}},
+  "$defs":{"id":{"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}$"},"hash":{"type":"string","pattern":"^[0-9a-f]{64}$"}}
+}

@@ -103,7 +103,7 @@ fn totals(pairs: &[Value]) -> Result<Value> {
     Ok(result)
 }
 fn order(i: usize) -> [&'static str; 2] {
-    if i % 2 == 0 {
+    if i.is_multiple_of(2) {
         ["old", "new"]
     } else {
         ["new", "old"]
@@ -131,7 +131,7 @@ fn evaluate(
              "task_sha256":digest(t),"order":order(i)});
         for side in order(i) {
             let pool = if side == "old" { old } else { new };
-            pair[side] = assess(p, t, b, pool, &p.data["notes"], None)?.0;
+            pair[side] = assess(p, t, b, pool, &p.data["notes"], None, &[])?.0;
         }
         pairs.push(pair);
     }

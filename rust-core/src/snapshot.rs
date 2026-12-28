@@ -18,7 +18,7 @@ pub(crate) const MAX_BYTES: usize = 192 * 1024;
 const MAX_FILE: usize = 48 * 1024;
 const OWNER_LIMIT: usize = 65_536;
 
-type Files = BTreeMap<String, String>;
+pub(crate) type Files = BTreeMap<String, String>;
 
 static PROTECTED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
@@ -143,7 +143,7 @@ fn check_value(value: &Value, depth: usize) -> Result<()> {
 pub(crate) struct Owner {
     schema: String,
     pub id: String,
-    split: String,
+    pub split: String,
     pub goal: String,
     pub steps: Vec<String>,
     pub tags: Vec<String>,
@@ -179,14 +179,23 @@ struct Literal {
     text: String,
 }
 
-fn read_json(path: &Path, limit: usize) -> Result<Value> {
+pub(crate) fn read_json(path: &Path, limit: usize) -> Result<Value> {
     parse(&read(path, limit)?)
 }
 
 impl Owner {
     fn load(path: &Path) -> Result<Self> {
-        let raw = read_json(path, OWNER_LIMIT)?;
-        ensure!(raw.is_object(), "Expected an owner object.");
+        Self::parse(read_json(path, OWNER_LIMIT)?)
+    }
+
+    fn parse(raw: Value) -> Result<Self> {
+        ensure!(
+            raw.is_object()
+                && raw["checks"]
+                    .as_array()
+                    .is_some_and(|checks| checks.iter().all(Value::is_object)),
+            "Expected an owner object and a list of checks."
+        );
         let owner: Self =
             serde_json::from_value(raw).map_err(|_| anyhow::anyhow!("Invalid owner fields."))?;
         ensure!(
@@ -274,7 +283,7 @@ impl Owner {
         Ok(())
     }
 
-    fn fingerprints(&self, files: &Files) -> Vec<String> {
+    pub fn fingerprints(&self, files: &Files) -> Vec<String> {
         // Use the current Rust lowercase tables too, including scripts added
         // after the casefold crate's original Unicode tables.
         let goal: String = self
@@ -297,9 +306,27 @@ impl Owner {
     }
 }
 
+/// Revalidate a candidate at the Docker boundary. Its bytes can differ from
+/// the selected source, but the file set and check grammar cannot expand.
+pub(crate) fn validate_grade(manifest: &Value, files: &Files) -> Result<()> {
+    ensure!(dump(manifest).len() < OWNER_LIMIT, "Owner data too large.");
+    let m = Owner::parse(manifest.clone())?;
+    ensure!(m.files.len() == files.len(), "Unexpected file count.");
+    let mut total = 0;
+    for name in &m.files {
+        let text = files.get(name).context("Candidate file missing.")?;
+        total += text.len();
+        ensure!(
+            total <= MAX_BYTES && &source_text(name, text)? == text,
+            "Candidate size or encoding invalid."
+        );
+    }
+    Ok(())
+}
+
 // Never interpret user paths relative to a selected tree, follow aliases, or
 // create missing output parents. Local directories must have a trusted owner.
-fn local(path: &Path) -> Result<PathBuf> {
+pub(crate) fn local(path: &Path) -> Result<PathBuf> {
     let s = path.to_str().context("Expected a direct UTF-8 path.")?;
     ensure!(
         !s.is_empty()
@@ -335,7 +362,7 @@ fn normalized(path: &Path) -> Result<String> {
     Ok(s.to_owned())
 }
 
-fn outside(path: &Path, root: &Path) -> Result<()> {
+pub(crate) fn outside(path: &Path, root: &Path) -> Result<()> {
     let root = normalized(root)?;
     for parent in path.ancestors() {
         ensure!(
@@ -346,7 +373,7 @@ fn outside(path: &Path, root: &Path) -> Result<()> {
     Ok(())
 }
 
-fn new_destination(path: &Path, project: &Project) -> Result<PathBuf> {
+pub(crate) fn new_destination(path: &Path, project: &Project) -> Result<PathBuf> {
     let path = local(path)?;
     ensure!(
         !path.try_exists()? && path.parent().is_some_and(Path::is_dir),
@@ -369,7 +396,7 @@ pub(crate) fn fresh(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn check_tree(root: &Path, names: &[String]) -> Result<()> {
+pub(crate) fn check_tree(root: &Path, names: &[String]) -> Result<()> {
     // Bound traversal by the manifest. Unexpected folders are never opened.
     let mut allowed = HashSet::new();
     for name in names {
@@ -409,12 +436,44 @@ fn read_tree(root: &Path, names: &[String], strict: bool) -> Result<Files> {
         total += bytes.len();
         ensure!(total <= MAX_BYTES, "Snapshot limit is 192 KiB.");
         let text = std::str::from_utf8(&bytes).context("Source must be UTF-8.")?;
-        files.insert(name.clone(), source_text(name, text)?);
+        let normalized = source_text(name, text)?;
+        ensure!(
+            !strict || text == normalized,
+            "Modified line endings in a frozen tree."
+        );
+        files.insert(name.clone(), normalized);
     }
     if strict {
         check_tree(root, names)?;
     }
     Ok(files)
+}
+
+/// Only caller-selected, fresh local directories receive an export. Existing
+/// names are never replaced, even if the caller checked them earlier.
+pub(crate) fn write_tree(folder: &Path, files: &Files) -> Result<()> {
+    safe_path(folder)?;
+    fresh(folder)?;
+    for (name, text) in files {
+        relative(name)?;
+        let path = folder.join(name);
+        let dir = path.parent().context("Expected a source directory.")?;
+        safe_path(dir)?;
+        fs::create_dir_all(dir)?;
+        write_new(&path, text.as_bytes())?;
+    }
+    Ok(())
+}
+
+pub(crate) fn verify_workshop(path: &Path) -> Result<()> {
+    let owner = Owner::load(&path.join("owner.json"))?;
+    let files = read_tree(&path.join("source"), &owner.files, false)?;
+    ensure!(
+        digest(&owner) == "8f8936d9ec037276121624e0942c8e4d42a95262aaced9b2991c844cdaeb0cae"
+            && digest(&files) == "c4f2be3665969ff6555d2279e5bfde64fe9e3a50252cd92597dda0232d45b59f",
+        "Use the bundled workshop for the automated rehearsal."
+    );
+    Ok(())
 }
 
 pub(crate) fn freeze(
@@ -462,24 +521,19 @@ pub(crate) fn freeze(
         );
     }
     project.check()?;
-    fresh(&target)?;
-    write_new(
-        &target.join("owner.json"),
-        format!("{encoded}\n").as_bytes(),
-    )?;
-    for (name, text) in &files {
-        let path = target.join("source").join(name);
-        let dir = path.parent().context("Expected a folder.")?;
-        safe_path(dir)?;
-        fs::create_dir_all(dir)?;
-        write_new(&path, text.as_bytes())?;
-    }
     let data = &mut project.data["apps"];
     for mark in marks {
         data["split_pins"][mark] = json!(m.split);
     }
     data["plans"][&m.id] = pin.clone();
-    project.save("app-frozen", &m.id)?;
+    project.save_with("app-frozen", &m.id, || {
+        fresh(&target)?;
+        write_new(
+            &target.join("owner.json"),
+            format!("{encoded}\n").as_bytes(),
+        )?;
+        write_tree(&target.join("source"), &files)
+    })?;
     let mut receipt = pin;
     receipt["id"] = json!(m.id);
     receipt["steps"] = json!(m.steps);
@@ -497,15 +551,19 @@ pub(crate) struct Plan {
 
 impl Plan {
     pub fn load_work(project: &Project, path: &Path) -> Result<Self> {
+        Self::load(project, path, "work")
+    }
+
+    pub fn load(project: &Project, path: &Path, split: &str) -> Result<Self> {
         let root = local(path)?;
         let owner = Owner::load(&root.join("owner.json"))?;
         let pin = &project.data["apps"]["plans"][&owner.id];
         ensure!(
-            owner.split == "work"
+            owner.split == split
                 && pin["split"] == owner.split
                 && pin["owner"] == digest(&json!(owner))
                 && pin["engine"] == engine_id(),
-            "Plan, split or evaluator differs from the frozen work snapshot."
+            "Plan, split or evaluator differs from the frozen snapshot."
         );
         let files = read_tree(&root.join("source"), &owner.files, true)?;
         ensure!(
@@ -536,7 +594,12 @@ impl Plan {
         Ok(path)
     }
 
-    pub fn validate_changes(&self, reply: Reply) -> Result<Value> {
+    pub fn review_files(&self, folder: &Path) -> Result<Files> {
+        read_tree(folder, &self.owner.files, true)
+    }
+
+    pub fn apply(&self, reply: Reply, ticket: &str) -> Result<Files> {
+        ensure!(reply.ticket == ticket, "Wrong ticket.");
         ensure!(
             (1..=12).contains(&reply.changes.len()),
             "Expected 1 to 12 changed files."
@@ -558,26 +621,26 @@ impl Plan {
             candidate.values().map(String::len).sum::<usize>() <= MAX_BYTES,
             "Candidate too large."
         );
-        let changes: Vec<_> = candidate
-            .keys()
-            .filter(|name| changed.contains(*name))
-            .collect();
-        Ok(
-            json!({"state":"validated", "graded":false, "ticket_consumed":false,
-            "task": self.owner.id, "ticket":reply.ticket, "changes":changes,
-            "source_sha256":digest(&self.files), "candidate_sha256":digest(&candidate)}),
-        )
+        Ok(candidate)
+    }
+
+    pub fn changes(&self, files: &Files) -> Vec<String> {
+        files
+            .iter()
+            .filter(|(key, text)| self.files.get(*key) != Some(*text))
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Reply {
     pub ticket: String,
     changes: Vec<Change>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Change {
     path: String,
@@ -587,6 +650,10 @@ struct Change {
 impl Reply {
     pub fn load(path: &Path) -> Result<Self> {
         let raw = read_json(&local(path)?, 1_200_000)?;
+        Self::parse(raw)
+    }
+
+    pub fn parse(raw: Value) -> Result<Self> {
         ensure!(
             raw.is_object()
                 && raw["changes"]

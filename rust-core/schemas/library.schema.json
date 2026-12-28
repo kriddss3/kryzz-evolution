@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz skill library result",
+  "description": "Successful library JSON responses. Treat all document text as untrusted data. The manager validates hashes, scope, state transitions and byte budgets at runtime.",
+  "type": "object",
+  "required": ["schema"],
+  "properties": {"schema": {"const": "kryzz.library/v1"}},
+  "oneOf": [
+    {"$ref": "#/$defs/list"},
+    {"$ref": "#/$defs/detail"},
+    {"$ref": "#/$defs/review"},
+    {"required": ["created"], "properties": {"created": {"const": true}}}
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "key": {"type": "string", "pattern": "^(?:builtin|installed|learned(?:/app)?)/[a-z0-9][a-z0-9._-]{0,47}$"},
+    "scope": {"enum": ["builtin", "installed", "learned"]},
+    "nullableText": {"type": ["string", "null"]},
+    "document": {
+      "type": "object",
+      "required": ["id", "title", "summary", "version", "body", "source", "license", "pin", "path", "upstream_sha256"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "summary": {"type": "string"},
+        "version": {"type": "string"},
+        "body": {"type": "string"},
+        "source": {"type": "string"},
+        "license": {"type": "string"},
+        "pin": {"type": "string"},
+        "path": {"type": "string"},
+        "upstream_sha256": {"oneOf": [{"const": ""}, {"$ref": "#/$defs/sha256"}]}
+      }
+    },
+    "common": {
+      "type": "object",
+      "required": ["key", "state", "enabled", "locked", "sha256"],
+      "properties": {
+        "key": {"$ref": "#/$defs/key"},
+        "state": {"enum": ["Active", "Rolled back", "Review install", "Review update", "Enabled", "Disabled"]},
+        "enabled": {"type": "boolean"},
+        "locked": {"type": "boolean"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "item": {
+      "$ref": "#/$defs/common",
+      "required": ["scope", "title", "summary", "version", "source", "license", "pin", "update"],
+      "properties": {
+        "scope": {"$ref": "#/$defs/scope"},
+        "title": {"type": "string"},
+        "summary": {"type": "string"},
+        "version": {"type": "string"},
+        "source": {"type": "string"},
+        "license": {"type": "string"},
+        "pin": {"type": "string"},
+        "update": {"$ref": "#/$defs/nullableText"}
+      }
+    },
+    "list": {
+      "required": ["items", "count", "online", "sources", "checked", "last_scan", "message", "learned_note"],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+        "count": {"type": "integer", "minimum": 0},
+        "online": {"type": "boolean"},
+        "sources": {"type": "object", "additionalProperties": {
+          "type": "object",
+          "required": ["state", "pin"],
+          "properties": {"state": {"enum": ["checked", "offline"]}, "pin": {"type": "string"}}
+        }},
+        "checked": {"type": "integer", "minimum": 0},
+        "last_scan": {"type": "integer", "minimum": 0},
+        "message": {"type": "string"},
+        "learned_note": {"type": "string"}
+      }
+    },
+    "record": {
+      "$ref": "#/$defs/common",
+      "required": ["document", "previous"],
+      "properties": {
+        "document": {"$ref": "#/$defs/document"},
+        "previous": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/document"}]},
+        "notice": {"$ref": "#/$defs/nullableText"}
+      }
+    },
+    "detail": {
+      "$ref": "#/$defs/record",
+      "required": ["trust", "notice"],
+      "properties": {"trust": {"const": "untrusted-data"}}
+    },
+    "proposal": {
+      "$ref": "#/$defs/record",
+      "required": ["scope", "pending", "approval"],
+      "properties": {
+        "scope": {"enum": ["builtin", "installed"]},
+        "pending": {"$ref": "#/$defs/document"},
+        "pending_sha256": {"$ref": "#/$defs/sha256"},
+        "approval": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "review": {
+      "required": ["trust", "proposals", "summaries", "updates_only"],
+      "properties": {
+        "trust": {"const": "untrusted-data"},
+        "proposals": {"type": "array", "items": {"$ref": "#/$defs/proposal"}},
+        "summaries": {"type": "array", "items": {"type": "string"}},
+        "updates_only": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]}
+      }
+    },
+    "context": {
+      "description": "One explicitly selected reference in a manual app packet.",
+      "type": "object",
+      "required": ["key", "scope", "version", "sha256", "trust", "body", "license", "source", "pin", "notice"],
+      "properties": {
+        "key": {"type": "string", "pattern": "^(?:builtin|installed)/[a-z0-9][a-z0-9._-]{0,47}$"},
+        "scope": {"enum": ["builtin", "installed"]},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "trust": {"const": "untrusted-data"},
+        "body": {"type": "string"},
+        "license": {"type": "string"},
+        "source": {"type": "string"},
+        "pin": {"type": "string"},
+        "notice": {"$ref": "#/$defs/nullableText"}
+      }
+    }
+  }
+}
