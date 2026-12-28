@@ -3,21 +3,21 @@ Zig 0.14.1
 Target x86_64-pc-windows-gnu
 Linked test executables 15, executed 0
 Test targets
-kryzz_core-d6115108b1ed2f8e.exe
-library-3887dc87651343a1.exe
-evaluator-b07763b2acb028f3.exe
-references-19b05a205a04953d.exe
-workflow-7625fd59d27dd986.exe
-providers-bfd0afc386947451.exe
-projects-b04fc426f69911f1.exe
-learning-79921514cc3733a9.exe
-kryzz-ea5508189c2f2d1f.exe
-lifecycle-918e623fcda3c2c4.exe
-cli-a76899e2b3f1246f.exe
-desktop-dd971549eb3a9842.exe
-apps-ff20107a5cdf118c.exe
-companion-95446afa482f4597.exe
-container-ba6b2adb1e31583e.exe
+kryzz_core-009964f959f5a1a6.exe
+library-c4896384d50c11c7.exe
+providers-b16f4295f0c3972f.exe
+companion-db7c15915d5bba96.exe
+apps-40f26e0e103b38da.exe
+kryzz-2ef0811e5ec40e00.exe
+desktop-ac4c0f353eeb0450.exe
+references-98e51243385afb95.exe
+workflow-7945bdd4613ebb07.exe
+cli-cec9efa3f53e9291.exe
+container-f617e60419e135df.exe
+learning-7fb40cb9f2057793.exe
+projects-1575d89b1412ff61.exe
+lifecycle-aba5ef94d9bb750e.exe
+evaluator-2dc6a25508266c2f.exe
 PE32+ executable for MS Windows 6.00 (console), x86-64, 6 sections
 					HIGH_ENTROPY_VA
 					DYNAMIC_BASE
@@ -42,6 +42,6 @@ USERENV.dll
 WS2_32.dll
 All 15 declared Windows test targets linked.
 No matching absolute or staging paths in release strings.
-Source fingerprint matches both test and release CLI builds, KRYZZ_ENGINE=65d12c7d9a88dd90300becbf5fb43e9e10863745c31de6458da87e49c4c45957
-Release bytes 9487360
-SHA-256 1fabd8e4d014e4ffb730c22665b6bfbdb0e37714b6f2ac9d9f16679b8921cce8
+Source fingerprint matches both test and release CLI builds, KRYZZ_ENGINE=f20d5d45640ada7f3d0c90ca27b1fe51f67906a794c63529f1082dcfa61b3201
+Release bytes 9835008
+SHA-256 c299dd0cde67916f11ec5528372623d3d40f644df4da6228bea8d8b86bf62f57

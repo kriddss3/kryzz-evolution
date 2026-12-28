@@ -1,6 +1,8 @@
-//! Offline Kryzz Evolution. Only bounded, typed checker operations may evaluate a task.
+//! Kryzz Evolution. Only bounded, typed checker operations may evaluate a task.
 #![forbid(unsafe_code)]
 mod boundary;
+mod chat;
+pub mod direct;
 mod project;
 pub use boundary::*;
 pub use project::*;

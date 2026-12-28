@@ -1,5 +1,6 @@
-//! Planning and interfaces for a future sandboxed engine. The only supplied
-//! adapter is offline. A plan never carries credentials or execution authority.
+//! Planning and interfaces for a future sandboxed engine. Its supplied
+//! adapter is offline. Approved direct transport lives in the project workflow.
+//! A plan never carries credentials or execution authority.
 use crate::{
     digest,
     providers::{Role, Route},
@@ -83,6 +84,16 @@ pub fn plan_with_steps(routes: &Value, max_calls: u8, steps: Option<u8>) -> Resu
     Ok(Plan {
         execution: if invocations.is_empty() {
             "manual"
+        } else if invocations.len() == 1
+            && invocations[0].route.role() == Role::Build
+            && crate::direct::service(invocations[0].route.provider()).is_some()
+            && crate::chat::validate_model(
+                invocations[0].route.provider(),
+                invocations[0].route.model(),
+            )
+            .is_ok()
+        {
+            "project_approval_required"
         } else {
             "blocked"
         },

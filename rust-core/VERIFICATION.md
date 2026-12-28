@@ -1,38 +1,54 @@
-# Kryzz Evolution 0.4.0-rust.3 · verification and parity
+# Kryzz Evolution 0.4.0-rust.4 · verification and parity
 
-**Integration build for review.** The Rust CLI opens scoped local browser projects, prepares manual prompts, grades replies in Docker and exports reviewed copies. It also implements paired desktop launch, skill management and optional zero-call operations with the verified Linux native helper. **Live coding, paid search, SQLite migration, Windows runtime and the combined GUI remain unverified or unavailable.** Keep the existing installation and defaults. This package is not an installer.
+**Direct API coding is implemented for OpenRouter, DeepSeek and OpenAI Chat Completions.** The Rust CLI sends only an explicitly approved scope. It returns an unverified answer and a text diff without needing Docker. Independent grading and reviewed export still require the pinned local Docker runtime. The manual route remains the default. No live provider, real account or paid request was tested. Windows execution, a combined GUI and an installer remain unverified. Keep the earlier installation for its SQLite history. No migration, automated OpenCode session or paid search is enabled.
 
-Read the [project guide](docs/PROJECTS.md), [desktop contract](docs/DESKTOP.md) and [companion boundary](docs/ENGINE_CONTRACT.md).
+Read the [project guide](docs/PROJECTS.md), [provider support and limits](docs/PROVIDERS.md), [desktop contract](docs/DESKTOP.md) and [companion boundary](docs/ENGINE_CONTRACT.md).
 
 ## Results from this build
 
 | Check | Observed result |
 |---|---|
-| Linux executable | `x86_64-unknown-linux-musl`, static PIE, 9,772,800 bytes. No ELF interpreter. Rust 1.91.1. |
-| Executable SHA-256 | `e5241f01407f2314e5be4f4b575f712449477b714c0ab14a5ba136307272cd85` |
-| Native Rust suite | 110 ordinary tests, 11 opt-in Docker tests and 2 opt-in companion tests passed. [123 distinct passing tests](verification/rust-tests.tsv) with zero failures. |
+| Linux executable | `x86_64-unknown-linux-musl`, static PIE, 10,047,232 bytes. No ELF interpreter. Rust 1.91.1. |
+| Executable SHA-256 | `bf6621486cc4e79f29da73a8ac72d0c35b81d4a9f3f286b8c4ea76631a496dae` |
+| Native Rust suite | 127 ordinary tests, 13 opt-in Docker tests, 2 companion tests and 1 X11 handshake test passed. [143 distinct passing tests](verification/rust-tests.tsv) with zero failures. |
 | Build and lint | Locked, offline build after dependency fetch. Formatting and Linux Clippy passed with warnings denied. |
 | Windows build checks | The unsigned `x86_64-pc-windows-gnu` CLI and all 15 test executables linked. All targets checked and linted. Zero Windows executions. No installer, GUI or Docker Desktop verification. |
-| Windows executable | 9,487,360 bytes. SHA-256 `1fabd8e4d014e4ffb730c22665b6bfbdb0e37714b6f2ac9d9f16679b8921cce8`. [PE and import inspection](verification/windows-cross-build.txt). |
+| Windows executable | 9,835,008 bytes. SHA-256 `c299dd0cde67916f11ec5528372623d3d40f644df4da6228bea8d8b86bf62f57`. [PE and import inspection](verification/windows-cross-build.txt). |
 | Function CLI comparison | 135 of 135 exit codes and 100 of 100 normalized receipts matched. Both CLIs blocked the remaining 35 calls. All 16 patch files and both demo suites matched byte for byte. |
 | App plan and request comparison | 17 normalized JSON documents and all 6 frozen files matched. Request hashes and pending membership checked. No runtime meant exit 2, no code execution and no review export. |
 | Docker CLI comparison | 29 of 29 exits and normalized receipts matched. All 44 compared files matched byte for byte. Includes handoff, cycle, event cursors, sealed evaluation, promotion, reversion, rejection, export and restoration. |
 | Workshop | Both the native and reference demos scored 6/8 then 8/8. The static release ran again with an empty PATH. The fixed candidate and restored source hashes matched the fixture. |
-| Providers | All 41 public entries, added-service and OpenCode filters and 215 role presets matched canonical reference hashes. Native provider planning accepted three service prefixes. No model or search calls. |
+| Providers | All 41 public entries, added-service and OpenCode filters and 215 role presets matched canonical reference hashes. The CLI adds project support labels to the catalog. Only the three listed direct APIs can submit approved project requests. No external model or search calls. |
 | Skill manager | 11 bundled documents. Library and shell tests covered separate scopes, import, approval, enable, change, rollback, update pinning, explicit context and read-only native lesson history. |
 | Real terminal | Linux pseudo-terminal exercised bare startup and `shell`. Each offered review once. Declining left no proposal. Accepting offered the newer inbox version and retained the active version. Approval disabled the new version. Redirected input produced no offer. |
-| Schema validation | All 14 documents passed Draft 2020-12 meta-validation. The reference harness accepted 267 instances and rejected 46 mutations. Additional checks covered 17 terminal library calls, 9 positive and 9 negative project or discovery instances and 1 positive and 4 negative pair manifests. |
+| Schema validation | All 15 documents passed Draft 2020-12 meta-validation. The reference harness accepted 267 instances and rejected 46 mutations. Additional checks covered 17 terminal library calls, 9 positive and 9 negative project or discovery instances, 10 positive and 32 negative direct workflow or capability cases, and 1 positive and 4 negative pair manifests. |
 | Desktop consumer preview | 16 tests passed against a temporary adapted consumer. One Python-specific process invocation test was filtered. The consumer changed only in scratch, outside the archive. |
 
-## New release workflows
+## Direct API and interactive OpenCode
+
+**Transport and verification were tested separately.** The [direct trace](verification/direct-workflow.json) distinguishes final Linux CLI calls without credentials from a Rust test binary using the production request, validation, reservation and grading paths. Only the test build can select an ephemeral loopback port, synthetic bearer and one-use local TLS trust anchor. The shipped CLI contains fixed HTTPS origins and public WebPKI roots. The tests did not resolve or contact vendor hosts.
+
+| Step | Evidence |
+|---|---|
+| Prepare | The static release with empty PATH pinned a two-file browser project and built a provider-specific request for all three routes. It verified the exact JSON body, destination, selected skill, request digest, model and call allowance. Hidden checks and unselected data stayed local. |
+| Consent | Missing any of the three grants blocked dispatch. Missing and invalid keys produced a safe variable-name diagnostic and zero reservations. Cancellation invalidated each ticket. Wrong approval hashes, changed local requests and changed source or routes were rejected in regression tests. |
+| HTTPS | The test client made real TLS connections to a private test server. It verified each POST path, synthetic Authorization header, request bytes, two-turn history, absence of tools and exact model IDs for all three wire profiles. Calls to external providers were zero. |
+| Rejection | Redirect, HTTP 429, content type, body size, malformed JSON, model mismatch, tool activity, key echo, traversal, excess tokens, excess replacement bytes and expired deadline were blocked. The rejected call was consumed. A withdrawal after the first POST prevented a second request and saved no candidate. |
+| Independent failure | A scripted single DeepSeek-format turn fixed the calculation and missed the currency label. The Docker grader passed 4 of 5 checks. The correct diff hash could not authorize export. |
+| Independent success | Two scripted OpenRouter-format turns proposed and revised the answer. The unverified diff covered HTML and JavaScript. Docker then passed all 5 checks. Mismatched answer and export hashes failed. Explicit approval wrote only a new copy. The earlier source remained intact and no learning proposal was admitted. |
+| OpenCode | The release returned a manual `opencode` command and instructions for an authorized interactive session. No CLI sign-in, subscription or model process was started. |
+
+The exact scripted tokens, model IDs and zero external cost in the test harness do not predict charges or availability. A real call can be billed even if validation or grading fails. The core cannot enforce a dollar cap or refund a submission. Recheck model IDs, JSON-mode support, provider account limits, the selected snapshot and every consent on each new job. Invalid responses never authorize a fallback. Automatic native OpenCode execution still needs a verified builder, positive cgroup proof and the separate end-to-end authorization and result checks in the engine contract.
+
+## Other release workflows
 
 * The [project trace](verification/project-workflow.json) used the packaged Linux CLI with an empty PATH on an independent project containing a nested ES module, HTML and an unselected synthetic environment file. The operator selected one built-in skill, withdrew a pending job, issued a replacement with zero calls and supplied a handwritten two-file change. The real Docker grader passed all five checks, including protected behavior. A wrong approval hash failed. A separate approval produced the exact reviewed files. Rollback restored the frozen selection. The checkout and excluded file remained unchanged. The [actual patch](verification/project.diff) has raw SHA-256 `fa99730261f772ff9bea5232b3e1969a003d3a98100759c59d607a807a8fb4f3`.
 * Additional CLI regressions blocked changed source and owner data, stale routes, disabled references, automatic roles, over-budget replacements, wrong confirmation, altered review contents, reused tickets, in-place output and attempted learning from directed project work. A separate process requested STOP while the Docker work directory was active. The checker exited 2 with no report or run, leaving the ticket pending. After resume, explicit cancellation invalidated it.
 * A [disposable upgrade rehearsal](verification/legacy-upgrade.json) ran the public Python 0.3.0 demo under a synthetic home. Native startup with inherited legacy settings, a same-name native project, the library and a separate Rust demo preserved all six legacy files, directory contents and modification times. The old SQLite snapshot at revision 18 retained its active lesson and identical hash. Explicit legacy home selection was blocked. This was a Linux test. The Rust CLI uses separate storage and implements no migration.
-* The actual Linux release launched a fixed, benign Rust receipt writer next to a copied CLI using a matching pair manifest. The receipt confirmed the private working directory, selected home, project ID and exact CLI. Null stdin, suppressed output and omitted provider, proxy and agent variables were tested. A mismatched manifest failed before creating the working directory. This verifies process launch only. A real GUI was not present.
+* The actual Linux release launched a fixed, benign Rust receipt writer next to a copied CLI using a matching pair manifest. The receipt confirmed the private working directory, selected home, project ID and exact CLI. Null stdin, suppressed output, a validated local X11 authority path and omitted provider, proxy and agent variables were tested. A real xdpyinfo client also transmitted its synthetic authorization cookie to a private Unix socket. No real display server or user credentials were needed. A mismatched manifest failed before creating the working directory. This verifies process launch only. A real GUI was not present.
 * The reviewed Linux companion 0.4.0 supplied its catalog, seven replay event envelopes, one reconciled terminal result and both exact Parallel dry runs. The adapter refused a missing builder image and altered replay data. No provider key, search, model or payment was used. This host has no trusted OpenCode builder image or live cgroup proof. This CLI did not run the separate engine team's six-turn test, and makes no claim of live Windows coding.
 
-The desktop consumer probe redirected the process constructor to the static executable, accepted the v0.4 version, recognized `native` in the transport list and expected 41 entries. It exercised load, saved routes, failed checks, comparison, interruption, approval, rejection, diff expansion, rollback and foreign-suite rejection. The existing desktop still needs a reviewed integration. Its previous version check and provider parser cannot be assumed compatible.
+The desktop consumer probe redirected the process constructor to the static executable, accepted the v0.4 version, recognized `native` in the transport list and expected 41 entries. It exercised load, saved routes, failed checks, comparison, interruption, approval, rejection, diff expansion, rollback and foreign-suite rejection. The test covered the adapted process consumer only. A release integrator must verify the actual paired desktop, including the new direct approval flow and credential source.
 
 ## Reference and comparison method
 
@@ -59,8 +75,8 @@ The worker checked UID 65534, seccomp filtering, privilege state, denied child p
 | v0.4 command | Rust status | Scope and differences |
 |---|---|---|
 | `app panel` | Subset | One JSON snapshot or bounded terminal refresh. Presentation and size bounds differ. |
-| `app providers` | Native | Same public v0.4 registry as the top-level command. |
-| `app route` | Native | Persist and validate one role preset. Includes native builder configuration only. |
+| `app providers` | Native | Same v0.4 registry and extra project support field as the top-level command. |
+| `app route` | Native | Persist one role preset. No credentials read or requests authorized. Native builder configuration remains offline. |
 | `app routes` | Native | Revalidate all saved roles. Defaults remain manual, rules and rules. |
 | `app handoff` | Native | Manual and interactive Alibaba packets and separate operator preset. One native audit save. |
 | `app cycle` | Subset | Manual handoff and local rules only. No native, live, advisory-model or research execution. |
@@ -85,7 +101,7 @@ The worker checked UID 65534, seccomp filtering, privilege state, denied child p
 | `app search` | Native | Retrieve by comma-separated tags under the 1,800-byte escaped advice budget. |
 | `app demo` | Subset | Two graded patches, proposal, export and restore. Automated export only for the exact public workshop. |
 | `research` | Subset | Zero-call Parallel web and image dry runs through the exact Linux helper using --request FILE. No paid route, direct query flags or Windows helper. |
-| `providers` | Native | 41 entries with exact ID, role, transport, search and new-service filters. |
+| `providers` | Native | 41 entries with exact ID, role, transport, search and new-service filters. Added project_build support field. |
 | `demo` | Native | Offline learning, protected regression rejection, fixture approval, fresh-process reuse and kiosk transfer. |
 | `shell` | Subset | Interactive startup with local review, project guidance, setup, help, routes, view and exit. Simplified prompting and quoting. |
 | `desktop` | Subset | Paired sibling launch and integrity check. A legacy or unpaired install is inspection-only. GUI behavior and Windows runtime unverified. |
@@ -108,18 +124,20 @@ The worker checked UID 65534, seccomp filtering, privilege state, denied child p
 | `import result` | Subset | Single-use ticket, bounded function checker and optional diff. No host Python execution. |
 | `import seed` | Native | Inert reviewed JSONL with independent pins, quarantine, duplicates and conflicts. |
 | `import gamekit` | Native | Exact public synthetic pin only. No card pack bundled. |
-| `stop` | Native | Set STOP. Checked during work, worker transport and before ledger saves. |
+| `stop` | Native | Set STOP. Checked during direct requests, grading and before ledger saves. |
 | `resume` | Native | Clear STOP explicitly. A sealed trial remains consumed. |
 
 ## Rust-specific additions
 
-These commands and options are separate from the reference counts.
+These commands and options are separate from the reference counts. The direct API supports directed projects only. It does not implement the reference automatic learning cycle.
 
 | Surface | Availability |
 |---|---|
 | `capabilities`, `storage` | Read-only discovery, compiled support, separate legacy storage and explicit live-coding status. |
 | `project open`, `status`, `plan` | Owner inspection, read-only status, scope confirmation and immutable freeze of allowlisted files. |
-| `project prompt`, `cancel` | Explicit zero-call, time and byte ceilings. One manual handoff and pending-ticket withdrawal. |
+| `project prompt`, `cancel` | Prepare a zero-call manual handoff or a reviewable one- or two-call direct job. Withdraw prepared, sending or pending work. |
+| `project prompt --opencode` | User-operated interactive handoff only, manual route and zero automated calls. |
+| `project send` | Exact approval digest plus explicit sharing, live and spending grants. A validated but ungraded candidate and usage receipt. |
 | `project check`, `approve`, `rollback` | Independent Docker verdict, exact diff confirmation and create-only exports. |
 | `native catalog`, `replay`, `probe` | Pinned Linux companion. Catalog and replay tested. Probe rejection tested, no successful quota proof. |
 | `library drop-in` | Local SKILL.md staging, independent review and explicit enable. |
@@ -129,13 +147,13 @@ These commands and options are separate from the reference counts.
 | `library settings`, `check` | Offline by default. The opt-in public GitHub metadata path belongs to the shared manager and was not exercised online. |
 | `--skill` | Manual function, app request or handoff and project prompt. Enabled reference documents require explicit selection. Their versions are revalidated. Assisted runs are excluded from learning. |
 | `app validate-reply` | Structural and scope checks without grading or ticket consumption. |
-| `app engine-plan` | Role and step budgeting. Automatic execution is reported as blocked. |
+| `app engine-plan` | Role and step budgeting. Direct projects report that a separate approval is required. Other automatic execution stays blocked. |
 
 The shared dependency remains unchanged. The adapter checks the actual project path, rejects legacy SQLite state and sidecars before calling the manager and uses `Project::open_read` for native task and app lessons. It never constructs a legacy database. The manager still includes its own file-existence check. The project ledger and the shared library store are separate. Settings checks and scans are separate operations. Use trusted private directories and avoid concurrent changes to settings or inbox files during review. Neither file checksums nor version pins protect against hostile administrators.
 
 ## Reproduction
 
-Use the verified sibling `skills-core/` source. Run the first command from the repository root. The last line requires a trusted local Node 24 image and the exact reviewed Linux companion. Set both test variables to the actual local values.
+Use the verified sibling `skills-core/` source. Run the first command from the repository root. Linux loopback tests generate a temporary self-signed certificate with /usr/bin/openssl. The opt-in tests require /usr/bin/xdpyinfo, Linux abstract Unix sockets, a trusted local Node 24 image and the exact reviewed Linux companion. Set both test variables to the actual local values.
 
 ```sh
 sha256sum -c rust-core/verification/skills-dependency.sha256

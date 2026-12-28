@@ -1,7 +1,7 @@
 //! A local work scope over the v2 owner, exchange and review contracts.
 //! Nothing here grants a service credentials, write access or learning authority.
 use crate::{
-    apps, clean, digest, engine, providers, read, sha, slug,
+    apps, clean, digest, direct, engine, providers, read, sha, slug,
     snapshot::{self, Origin, Plan, MAX_BYTES},
     Project,
 };
@@ -29,7 +29,7 @@ pub enum Action {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Write one public request and a separate operator preset for a manual route.
+    /// Review a manual handoff or a direct API proposal. No request is sent.
     Prompt {
         plan: PathBuf,
         /// Short plain-text direction. Prefer --prompt-file to keep text out of argv.
@@ -41,7 +41,10 @@ pub enum Action {
         message: Option<String>,
         #[arg(long, required_unless_present = "message")]
         prompt_file: Option<PathBuf>,
-        /// Explicit ceiling. The manual workflow requires 0.
+        /// Include instructions for a user-operated OpenCode session. Manual only.
+        #[arg(long)]
+        opencode: bool,
+        /// 0 for manual, 1 for direct proposal or 2 for proposal and revision.
         #[arg(long)]
         max_calls: u8,
         /// Local grading time budget in seconds, 1 to 180.
@@ -56,7 +59,9 @@ pub enum Action {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Invalidate one pending manual project job. Previously shared copies stay external.
+    /// Send a previously reviewed direct request. Requires three explicit grants.
+    Send(direct::SendArgs),
+    /// Invalidate a project job. An in-flight call may already have incurred charges.
     Cancel { ticket: String },
     /// Grade a project reply with the independent pinned Docker runtime.
     Check {
@@ -93,17 +98,19 @@ pub fn capabilities() -> Value {
             "events":"kryzz.events/v1","desktop_pair":"kryzz.desktop-pair/v1"},
         "features":{"desktop_launch":true,"library":true,"skill_drop_in":true,
             "project_open":true,"manual_handoff":true,"app_docker_grading":true,
+            "direct_api":true,"opencode_handoff":true,
             "reviewed_export":true,"rollback":true,"learning_gate":true,
             "native_live":false,"parallel_live":false,"host_code":false,"in_place_edits":false},
-        "project_commands":["open","status","plan","prompt","cancel","check","approve","rollback"],
+        "project_commands":["open","status","plan","prompt","send","cancel","check","approve","rollback"],
+        "direct":direct::capabilities(),
         "requirements":{"desktop_launch":"verified_sibling_pair",
             "app_docker_grading":"pinned_local_docker_image",
-            "build_routes":["manual","alibaba"],"critic":"rules","reviewer":"rules"},
-        "limits":{"calls":0,"grade_seconds":180,"selected_files":32,"editable_files":12,
+            "build_routes":["manual","alibaba","openrouter","deepseek","openai"],"critic":"rules","reviewer":"rules"},
+        "limits":{"calls":2,"grade_seconds":180,"selected_files":32,"editable_files":12,
             "file_bytes":49152,"source_bytes":MAX_BYTES,"prompt_bytes":1600,
             "suffixes":[".js",".mjs",".html",".css",".json"]},
         "storage":{"default":".kryzz-native","legacy":".kryzz-evolution","sqlite_migration":false},
-        "live_coding":false,"automatic_fallback":false
+        "live_coding":true,"automatic_fallback":false
     })
 }
 
@@ -189,12 +196,29 @@ fn manual_routes(p: &Project) -> Result<Value> {
 pub(crate) fn verify(p: &Project, plan: &Plan, ticket: &Value) -> Result<(u64, usize)> {
     let r = &ticket["project_prompt"];
     let scope = bound(p, plan)?;
-    let routes = manual_routes(p)?;
+    let routes = if ticket["backend"] == "direct" {
+        let routes = direct::routes(p)?;
+        ensure!(
+            ticket["build_route"] == routes["build"]
+                && r["max_calls"]
+                    .as_u64()
+                    .is_some_and(|n| (1..=2).contains(&n))
+                && r["max_calls"] == ticket["direct"]["max_calls"],
+            "Direct route or call limit changed."
+        );
+        routes
+    } else {
+        let routes = manual_routes(p)?;
+        ensure!(
+            ticket["backend"] == "manual"
+                && ticket["manual_route"] == routes["build"]
+                && r["max_calls"] == 0,
+            "Invalid manual ticket."
+        );
+        routes
+    };
     ensure!(
-        r["scope_sha256"] == scope
-            && r["max_calls"] == 0
-            && r["routes_sha256"] == digest(&routes)
-            && ticket["manual_route"] == routes["build"],
+        r["scope_sha256"] == scope && r["routes_sha256"] == digest(&routes),
         "The project ticket, route or approved plan changed."
     );
     let seconds = r["seconds"]
@@ -255,6 +279,7 @@ pub fn dispatch(p: &mut Project, action: &Action) -> Result<Value> {
             plan,
             message,
             prompt_file,
+            opencode,
             max_calls,
             seconds,
             max_changed_bytes,
@@ -262,12 +287,20 @@ pub fn dispatch(p: &mut Project, action: &Action) -> Result<Value> {
             out,
         } => {
             ensure!(
-                *max_calls == 0
+                *max_calls <= 2
                     && (1..=180).contains(seconds)
                     && (1..=MAX_BYTES).contains(max_changed_bytes),
-                "Require zero model calls and explicit positive limits within the hard caps."
+                "Supply an explicit budget of zero to two calls and valid grading limits."
             );
-            let routes = manual_routes(p)?;
+            let routes = if *max_calls == 0 {
+                manual_routes(p)?
+            } else {
+                direct::routes(p)?
+            };
+            ensure!(
+                !opencode || (*max_calls == 0 && routes["build"]["provider"] == "manual"),
+                "OpenCode handoff requires a manual route and zero automated calls."
+            );
             let frozen = Plan::load_work(p, plan)?;
             let scope = bound(p, &frozen)?;
             let message = match (message, prompt_file) {
@@ -304,25 +337,33 @@ pub fn dispatch(p: &mut Project, action: &Action) -> Result<Value> {
                 "Select only matching app skills within the advice budget."
             );
             let limits = json!({"scope_sha256":scope,"routes_sha256":digest(&routes),
-                "prompt_sha256":sha(&message),"max_calls":0,"seconds":seconds,"max_changed_bytes":max_changed_bytes});
-            apps::prompt(
-                p,
-                plan,
-                out,
-                &refs,
-                &Brief {
-                    message,
-                    limits,
-                    advice,
-                },
-            )
+                "prompt_sha256":sha(&message),"max_calls":max_calls,"seconds":seconds,"max_changed_bytes":max_changed_bytes});
+            let brief = Brief {
+                message,
+                limits,
+                advice,
+            };
+            if *max_calls > 0 {
+                direct::prepare(p, &frozen, out, &refs, &brief)
+            } else {
+                let mut receipt = apps::prompt(p, plan, out, &refs, &brief)?;
+                if *opencode {
+                    receipt["interactive"] = json!({"mode":"user_operated","command":"opencode","automated":false,
+                      "instructions":"Start opencode yourself in an empty trusted directory. Choose your authorized account manually, disable tools and paste only the reviewed request.json. Save the returned JSON as answer.json and validate it with Kryzz. Subscription limits and charges depend on your account."});
+                }
+                Ok(receipt)
+            }
         }
+        Action::Send(args) => direct::send(p, args),
         Action::Cancel { ticket } => {
             slug(ticket)?;
             let job = &mut p.data["apps"]["tickets"][ticket];
             ensure!(
                 job["id"] == *ticket
-                    && job["state"] == "pending"
+                    && matches!(
+                        job["state"].as_str(),
+                        Some("pending" | "prepared" | "sending")
+                    )
                     && job["project_prompt"].is_object(),
                 "Select a pending project ticket."
             );

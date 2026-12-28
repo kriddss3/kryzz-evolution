@@ -105,7 +105,7 @@ pub fn storage(base: &Path) -> Value {
     let default = user.as_ref().is_some_and(|d| d.join(NATIVE) == base);
     json!({"schema":"kryzz.storage/v1","native_home":if default {NATIVE}else{"custom"},
         "legacy_home":LEGACY,"legacy_state":present,"sqlite_migration":false,
-        "live_coding":false,"manual_projects":true})
+        "live_coding":true,"manual_projects":true})
 }
 
 impl Project {

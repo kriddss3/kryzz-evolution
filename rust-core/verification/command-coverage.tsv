@@ -1,7 +1,7 @@
 command	rust_status	scope
 app panel	Subset	One JSON snapshot or bounded terminal refresh. Presentation and size bounds differ.
-app providers	Native	Same public v0.4 registry as the top-level command.
-app route	Native	Persist and validate one role preset. Includes native builder configuration only.
+app providers	Native	Same v0.4 registry and extra project support field as the top-level command.
+app route	Native	Persist one role preset. No credentials read or requests authorized. Native builder configuration remains offline.
 app routes	Native	Revalidate all saved roles. Defaults remain manual, rules and rules.
 app handoff	Native	Manual and interactive Alibaba packets and separate operator preset. One native audit save.
 app cycle	Subset	Manual handoff and local rules only. No native, live, advisory-model or research execution.
@@ -26,7 +26,7 @@ app skills	Native	Read approved active app advice and evidence IDs.
 app search	Native	Retrieve by comma-separated tags under the 1,800-byte escaped advice budget.
 app demo	Subset	Two graded patches, proposal, export and restore. Automated export only for the exact public workshop.
 research	Subset	Zero-call Parallel web and image dry runs through the exact Linux helper using --request FILE. No paid route, direct query flags or Windows helper.
-providers	Native	41 entries with exact ID, role, transport, search and new-service filters.
+providers	Native	41 entries with exact ID, role, transport, search and new-service filters. Added project_build support field.
 demo	Native	Offline learning, protected regression rejection, fixture approval, fresh-process reuse and kiosk transfer.
 shell	Subset	Interactive startup with local review, project guidance, setup, help, routes, view and exit. Simplified prompting and quoting.
 desktop	Subset	Paired sibling launch and integrity check. A legacy or unpaired install is inspection-only. GUI behavior and Windows runtime unverified.
@@ -49,5 +49,5 @@ search	Native	Relevant active advice, candidates and pinned public synthetic car
 import result	Subset	Single-use ticket, bounded function checker and optional diff. No host Python execution.
 import seed	Native	Inert reviewed JSONL with independent pins, quarantine, duplicates and conflicts.
 import gamekit	Native	Exact public synthetic pin only. No card pack bundled.
-stop	Native	Set STOP. Checked during work, worker transport and before ledger saves.
+stop	Native	Set STOP. Checked during direct requests, grading and before ledger saves.
 resume	Native	Clear STOP explicitly. A sealed trial remains consumed.

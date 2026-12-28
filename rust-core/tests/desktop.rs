@@ -1,24 +1,39 @@
 //! These tests install copies in temporary directories. The only desktop
 //! started is the fixed Rust receipt writer below, built with Cargo's rustc.
 
+const BLOCKED_VARS: &[&str] = &[
+    "GITHUB_TOKEN",
+    "KRYZZ_API_KEY",
+    "OPENAI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "PARALLEL_API_KEY",
+    "XAUTHLOCALHOSTNAME",
+    "HTTPS_PROXY",
+    "SSH_AUTH_SOCK",
+    "LD_LIBRARY_PATH",
+    "PYTHONPATH",
+    "DBUS_SESSION_BUS_ADDRESS",
+];
+
 #[cfg(not(test))]
 fn main() {
     use std::{env, fs, io::Read};
     assert_eq!(env::args_os().count(), 1);
     assert_eq!(std::io::stdin().read(&mut [0]).unwrap(), 0);
-    for key in [
-        "PATH",
-        "GITHUB_TOKEN",
-        "KRYZZ_API_KEY",
-        "HTTPS_PROXY",
-        "SSH_AUTH_SOCK",
-        "LD_LIBRARY_PATH",
-        "PYTHONPATH",
-        "DBUS_SESSION_BUS_ADDRESS",
-        "DISPLAY",
-    ] {
+    for key in BLOCKED_VARS.iter().copied().chain(["PATH", "HOME"]) {
         assert!(env::var_os(key).is_none());
     }
+    #[cfg(unix)]
+    {
+        let home = std::path::PathBuf::from(env::var_os("KRYZZ_HOME").unwrap());
+        let expected = home.parent().unwrap().join(".Xauthority");
+        assert_eq!(env::var("DISPLAY").unwrap(), ":79.0");
+        assert_eq!(env::var_os("XAUTHORITY").unwrap(), expected.as_os_str());
+    }
+    #[cfg(windows)]
+    assert!(env::var_os("DISPLAY").is_none() && env::var_os("XAUTHORITY").is_none());
     let report = [
         std::process::id().to_string(),
         env::current_dir().unwrap().display().to_string(),
@@ -51,7 +66,12 @@ mod tests {
     const VERSION: &str = env!("CARGO_PKG_VERSION");
     const PAIR: &str = "kryzz-desktop.pair.json";
 
+    // The fixture executables must be closed before another test forks.
+    // On Linux a descriptor inherited during a concurrent file copy can
+    // otherwise produce ETXTBSY while the other process is starting.
+    static INSTALL: std::sync::Mutex<()> = std::sync::Mutex::new(());
     struct Install {
+        _guard: std::sync::MutexGuard<'static, ()>,
         root: TempDir,
         cli: PathBuf,
         desktop: PathBuf,
@@ -60,6 +80,7 @@ mod tests {
 
     impl Install {
         fn new() -> Self {
+            let guard = INSTALL.lock().unwrap();
             let root = tempfile::tempdir().unwrap();
             let bin = root.path().join("installed pair");
             fs::create_dir(&bin).unwrap();
@@ -68,6 +89,7 @@ mod tests {
             let home = root.path().join("test home");
             fs::copy(env!("CARGO_BIN_EXE_kryzz"), &cli).unwrap();
             Self {
+                _guard: guard,
                 root,
                 cli,
                 desktop,
@@ -76,13 +98,17 @@ mod tests {
         }
 
         fn invoke(&self, args: &[&str], success: bool) -> Value {
+            self.invoke_display(args, success, "untrusted.invalid:0")
+        }
+
+        fn invoke_display(&self, args: &[&str], success: bool, display: &str) -> Value {
             let mut cmd = Command::new(&self.cli);
             cmd.current_dir(self.root.path())
                 .env_clear()
                 .env("HOME", self.root.path())
                 .env("LOCALAPPDATA", self.root.path())
                 .env("PATH", self.root.path())
-                .env("DISPLAY", "untrusted.invalid:0")
+                .env("DISPLAY", display)
                 .env("KRYZZ_NATIVE_CLI", "ignored")
                 .arg("--home")
                 .arg(&self.home)
@@ -91,15 +117,7 @@ mod tests {
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
-            for key in [
-                "GITHUB_TOKEN",
-                "KRYZZ_API_KEY",
-                "HTTPS_PROXY",
-                "LD_LIBRARY_PATH",
-                "SSH_AUTH_SOCK",
-                "PYTHONPATH",
-                "DBUS_SESSION_BUS_ADDRESS",
-            ] {
+            for key in super::BLOCKED_VARS {
                 cmd.env(key, "fixture-do-not-forward");
             }
             #[cfg(windows)]
@@ -186,7 +204,15 @@ mod tests {
         assert!(!i.home.exists());
         good["desktop_version"] = json!("0.4.1-rust.12");
         fs::write(pair, good.to_string()).unwrap();
-        let started = i.invoke(&[], true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let path = i.root.path().join(".Xauthority");
+            let synthetic = b"\xff\xff\0\0\0\x0279\0\x12MIT-MAGIC-COOKIE-1\0\x10abcdefghijklmnop";
+            fs::write(&path, synthetic).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let started = i.invoke_display(&[], true, ":79.0");
         assert_eq!(started["location"], "sibling");
         assert_eq!(started["state"], "launched");
         let wd = i.home.join(".desktop-runtime");

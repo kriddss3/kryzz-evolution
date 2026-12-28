@@ -114,6 +114,22 @@ pub fn catalog(args: &Filter) -> Result<Value> {
     Ok(json!({"count": matches.len(), "providers": matches, "role": args.role, "via": args.via}))
 }
 
+/// Keep the reference catalog stable for embedders. CLI discovery also
+/// distinguishes usable project operations from stored role metadata.
+pub fn project_catalog(args: &Filter) -> Result<Value> {
+    let mut v = catalog(args)?;
+    for row in v["providers"].as_array_mut().unwrap() {
+        let id = row["id"].as_str().unwrap();
+        row["project_build"] = json!(match id {
+            "manual" | "alibaba" => "manual",
+            "native" => "blocked_native",
+            _ if crate::direct::service(id).is_some() => "direct_api",
+            _ => "unavailable",
+        });
+    }
+    Ok(v)
+}
+
 #[derive(Args, Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RouteArgs {

@@ -1,6 +1,6 @@
 # Work on a local project
 
-This build supports manual repairs in selected browser projects. You choose the source, write the private acceptance rules and review the change. Kryzz makes zero service calls. A person can prepare an answer locally or use a separately approved service outside Kryzz. Only a verified local Docker grader can produce a verdict.
+Choose the source, write the private acceptance rules and review a change. The default manual handoff makes zero calls. An optional direct model API route sends only a reviewed packet after explicit approval. Only a verified local Docker grader can produce a verdict.
 
 ## Choose the files and owner checks
 
@@ -46,9 +46,41 @@ kryzz -p garage --json project plan --expect SCOPE_SHA256 --out plan
 
 Inspect the owner file, the selected source and the returned [scope](../schemas/project.schema.json). Copy `scope_sha256` only after review. The digest binds the canonical owner checks, normalized source, source location, split and evaluator. The CLI records paths and hashes privately. The plan contains the selected working files and private owner checks. Do not share the plan. A changed source or owner blocks reuse. For a new revision, give the owner a new task ID and repeat selection.
 
+## Prepare an API proposal
+
+No Docker installation is needed to request a candidate and inspect a text diff. **Independent grading and approved export still require the pinned Docker runtime.** The [provider contract](PROVIDERS.md) lists the three fixed destinations, key references, supported parameters and rejection cases. API billing is separate from an OpenCode subscription.
+
+Write one line of plain prose to `direction.txt`. Select a provider and exact model for this project. Replace `VENDOR/MODEL` with an available OpenRouter model you independently trust. To use DeepSeek or OpenAI, substitute `deepseek MODEL_ID` or `openai MODEL_ID`. The following commands have no network side effects.
+
+```sh
+kryzz --json providers --role build
+kryzz -p garage --json app route build openrouter VENDOR/MODEL --seconds 60 --tokens 32000 --output 4096
+kryzz -p garage --json app route critic rules
+kryzz -p garage --json app route reviewer rules
+kryzz -p garage --json project prompt plan --prompt-file direction.txt --max-calls 1 --seconds 120 --max-changed-bytes 65536 --out job
+```
+
+The route sets a 60-second total model deadline, a total token budget of 32,000 and an output limit of 4,096 per call in this example. The prompt sets a separate 120-second grading deadline and 65,536 replacement bytes. Choose `--max-calls 1` for a single proposal. Choose `2` only to authorize a proposal followed by a second call to the same model for a full revision. The second call resends the selected packet, the first validated answer and a fixed review instruction. The CLI never retries automatically.
+
+1. Read `job/request.json` and `job/transport.json` locally. The latter is the exact first JSON request body, including the system message, all selected files, task, prompt and any individually selected skill material. Owner checks, saved notes and unselected files are excluded. Check the text for confidential data yourself. Secret detection is heuristic.
+2. Check the provider, exact model, HTTPS destination, credential variable name and limits in `job/operator.json` against `direct` in the receipt. Verify `request_sha256` and `direct.first_request_sha256` against the two raw files. On Windows use `Get-FileHash -Algorithm SHA256 job/transport.json`. Do not edit the files. Changing the request requires a new job.
+3. Supply the selected key only to the sending CLI process, for example through your secret manager. Confirm permission to share the data and accept any charges. Only then substitute the reviewed `direct.approval_sha256` below. The three switches separately consent to sharing, live requests and possible spending. Do not run this command for a dry run.
+
+```sh
+kryzz -p garage --json project send plan job --expect APPROVAL_SHA256 --allow-share --allow-live --allow-spend --out proposal
+```
+
+A successful send creates `proposal/answer.json`, `proposal/candidate.diff` and `proposal/receipt.json`. Inspect the [unverified receipt](../schemas/direct-proposal.schema.json) and read the patch as untrusted text. Do not run the answer or open it as an application. Without Docker, stop here. The grade and approval commands below use `proposal/answer.json` in place of `answer.json`. Check that the reviewed diff matches both the proposal and the independent report.
+
+Use `project cancel JOB_ID` to withdraw a prepared, sending or pending ticket. Use `stop` to interrupt work from another process. A submitted call may have disclosed the packet and incurred charges. A reservation is recorded before dispatch. An interrupted, timed-out or rejected dispatch cannot be resent with that ticket. Inspect `app inspect JOB_ID` and the provider's usage statement before deciding whether to prepare a new job. Keep requests, transport files and answers in private storage.
+
+## Interactive OpenCode subscription handoff
+
+For a human-operated session choose `app route build manual` and the two rules roles. Add `--opencode` to the zero-call prompt below. The receipt displays `opencode` as a command for **you** to start in a separate, empty, trusted directory. Choose your authorized account and model interactively, check subscription limits and disable tools. After reviewing the packet, paste only `job/request.json`. Save the plain JSON answer locally as `answer.json`. Kryzz does not start OpenCode, inspect sign-in state, forward credentials or run its instructions. This handoff has no Kryzz API charges. Your external session may have costs.
+
 ## Issue one manual request
 
-The default builder is manual. Both advisory roles use rules. Check `app routes` first if the project already has settings. Use `app route build manual`, `app route critic rules` and `app route reviewer rules` to explicitly select this combination. An interactive Alibaba preset is also accepted. Any automatic role blocks the request without a fallback.
+The default builder is manual. Both advisory roles use rules. Check `app routes` first if the project already has settings. Use `app route build manual`, `app route critic rules` and `app route reviewer rules` to explicitly select this combination. An interactive Alibaba preset is also accepted. Automatic roles block the manual route. There is no fallback.
 
 Put one line of plain prose in `direction.txt`, up to 1,600 UTF-8 bytes. The CLI accepts `--message` instead, which exposes text in the process arguments. The direction becomes one extra public task step. It cannot change the private checks, source scope, approved budget or grader. No saved project notes are included.
 

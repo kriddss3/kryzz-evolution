@@ -1,36 +1,135 @@
 {
-  "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "title":"Kryzz Rust CLI capability discovery",
-  "description":"Compiled support only. Check desktop installation, Docker runtime and the optional companion separately. Unknown or absent features must stay disabled.",
-  "type":"object","additionalProperties":false,
-  "required":["schema","cli_version","platform","contracts","features","project_commands","requirements","limits","companion","storage","live_coding","automatic_fallback"],
-  "properties":{
-    "schema":{"const":"kryzz.capabilities/v1"},"cli_version":{"const":"0.4.0-rust.3"},
-    "platform":{"type":"object","additionalProperties":false,"required":["os","arch"],"properties":{"os":{"type":"string","minLength":1},"arch":{"type":"string","minLength":1}}},
-    "contracts":{"const":{"project":"kryzz.project/v1","owner":"kryzz.app/v2","exchange":"kryzz.exchange/v2","events":"kryzz.events/v1","desktop_pair":"kryzz.desktop-pair/v1"}},
-    "features":{"const":{"desktop_launch":true,"library":true,"skill_drop_in":true,"project_open":true,"manual_handoff":true,"app_docker_grading":true,"reviewed_export":true,"rollback":true,"learning_gate":true,"native_live":false,"parallel_live":false,"host_code":false,"in_place_edits":false}},
-    "project_commands":{"const":["open","status","plan","prompt","cancel","check","approve","rollback"]},
-    "requirements":{"const":{"desktop_launch":"verified_sibling_pair","app_docker_grading":"pinned_local_docker_image","build_routes":["manual","alibaba"],"critic":"rules","reviewer":"rules"}},
-    "limits":{"const":{"calls":0,"grade_seconds":180,"selected_files":32,"editable_files":12,"file_bytes":49152,"source_bytes":196608,"prompt_bytes":1600,"suffixes":[".js",".mjs",".html",".css",".json"]}},
-    "storage":{"const":{"default":".kryzz-native","legacy":".kryzz-evolution","sqlite_migration":false}},
-    "companion":{"type":"object","additionalProperties":false,
-      "required":["protocol","platform_supported","installation","catalog","probe","replay_events","parallel_dry_run","live","worker_sha256","engine_sha256"],
-      "properties":{
-        "protocol":{"const":"0.4.0"},"installation":{"const":"unchecked"},"live":{"const":false},
-        "worker_sha256":{"const":"06fd677641797354ef724adadf256a4917c7cab38f7f102ae9d58800c40ce5b5"},
-        "engine_sha256":{"type":["string","null"]},
-        "platform_supported":{"type":"boolean"},"catalog":{"type":"boolean"},"probe":{"type":"boolean"},
-        "replay_events":{"type":"boolean"},"parallel_dry_run":{"type":"boolean"}
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kryzz Rust CLI capability discovery",
+  "description": "Compiled support only. Check desktop installation, Docker runtime and the optional companion separately. Unknown or absent features must stay disabled.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["automatic_fallback","cli_version","companion","contracts","direct","features","limits","live_coding","platform","project_commands","requirements","schema","storage"],
+  "properties": {
+    "schema": {"const":"kryzz.capabilities/v1"},
+    "cli_version": {"const":"0.4.0-rust.4"},
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os","arch"],
+      "properties": {"os":{"type":"string","minLength":1},"arch":{"type":"string","minLength":1}}
+    },
+    "contracts": {
+      "const": {
+        "desktop_pair": "kryzz.desktop-pair/v1",
+        "events": "kryzz.events/v1",
+        "exchange": "kryzz.exchange/v2",
+        "owner": "kryzz.app/v2",
+        "project": "kryzz.project/v1"
       }
     },
-    "live_coding":{"const":false},"automatic_fallback":{"const":false}
+    "features": {
+      "const": {
+        "app_docker_grading": true,
+        "desktop_launch": true,
+        "direct_api": true,
+        "host_code": false,
+        "in_place_edits": false,
+        "learning_gate": true,
+        "library": true,
+        "manual_handoff": true,
+        "native_live": false,
+        "opencode_handoff": true,
+        "parallel_live": false,
+        "project_open": true,
+        "reviewed_export": true,
+        "rollback": true,
+        "skill_drop_in": true
+      }
+    },
+    "project_commands": {"const":["open","status","plan","prompt","send","cancel","check","approve","rollback"]},
+    "requirements": {
+      "const": {
+        "app_docker_grading": "pinned_local_docker_image",
+        "build_routes": ["manual","alibaba","openrouter","deepseek","openai"],
+        "critic": "rules",
+        "desktop_launch": "verified_sibling_pair",
+        "reviewer": "rules"
+      }
+    },
+    "limits": {
+      "const": {
+        "calls": 2,
+        "editable_files": 12,
+        "file_bytes": 49152,
+        "grade_seconds": 180,
+        "prompt_bytes": 1600,
+        "selected_files": 32,
+        "source_bytes": 196608,
+        "suffixes": [".js",".mjs",".html",".css",".json"]
+      }
+    },
+    "storage": {"const":{"default":".kryzz-native","legacy":".kryzz-evolution","sqlite_migration":false}},
+    "companion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol","platform_supported","installation","catalog","probe","replay_events","parallel_dry_run","live","worker_sha256","engine_sha256"],
+      "properties": {
+        "protocol": {"const":"0.4.0"},
+        "installation": {"const":"unchecked"},
+        "live": {"const":false},
+        "worker_sha256": {"const":"06fd677641797354ef724adadf256a4917c7cab38f7f102ae9d58800c40ce5b5"},
+        "engine_sha256": {"type":["string","null"]},
+        "platform_supported": {"type":"boolean"},
+        "catalog": {"type":"boolean"},
+        "probe": {"type":"boolean"},
+        "replay_events": {"type":"boolean"},
+        "parallel_dry_run": {"type":"boolean"}
+      }
+    },
+    "live_coding": {"const":true},
+    "automatic_fallback": {"const":false},
+    "direct": {
+      "const": {
+        "approval_required": true,
+        "credential_source": "process_environment",
+        "live_tested": false,
+        "max_calls": 2,
+        "max_output": 8192,
+        "max_request_bytes": 65536,
+        "max_response_bytes": 524288,
+        "max_seconds": 90,
+        "max_tokens": 100000,
+        "schema": "kryzz.direct/v1",
+        "services": [{"credential_env":"OPENROUTER_API_KEY","endpoint":"https://openrouter.ai/api/v1/chat/completions","provider":"openrouter"},{"credential_env":"DEEPSEEK_API_KEY","endpoint":"https://api.deepseek.com/chat/completions","provider":"deepseek"},{"credential_env":"OPENAI_API_KEY","endpoint":"https://api.openai.com/v1/chat/completions","provider":"openai"}],
+        "tools": false,
+        "transport_requires_docker": false,
+        "verification_requires_docker": true
+      }
+    }
   },
-  "if":{"properties":{"platform":{"properties":{"os":{"const":"linux"},"arch":{"const":"x86_64"}}}}},
-  "then":{"properties":{"companion":{"properties":{
-    "engine_sha256":{"const":"3828f7fca0df840babdd94fdb1bf87a33202f660c1ecd8156ecff1c04625e9ba"},
-    "platform_supported":{"const":true},"catalog":{"const":true},"probe":{"const":true},"replay_events":{"const":true},"parallel_dry_run":{"const":true}
-  }}}},
-  "else":{"properties":{"companion":{"properties":{
-    "engine_sha256":{"type":"null"},"platform_supported":{"const":false},"catalog":{"const":false},"probe":{"const":false},"replay_events":{"const":false},"parallel_dry_run":{"const":false}
-  }}}}
+  "if": {"properties":{"platform":{"properties":{"os":{"const":"linux"},"arch":{"const":"x86_64"}}}}},
+  "then": {
+    "properties": {
+      "companion": {
+        "properties": {
+          "engine_sha256": {"const":"3828f7fca0df840babdd94fdb1bf87a33202f660c1ecd8156ecff1c04625e9ba"},
+          "platform_supported": {"const":true},
+          "catalog": {"const":true},
+          "probe": {"const":true},
+          "replay_events": {"const":true},
+          "parallel_dry_run": {"const":true}
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "companion": {
+        "properties": {
+          "engine_sha256": {"type":"null"},
+          "platform_supported": {"const":false},
+          "catalog": {"const":false},
+          "probe": {"const":false},
+          "replay_events": {"const":false},
+          "parallel_dry_run": {"const":false}
+        }
+      }
+    }
+  }
 }

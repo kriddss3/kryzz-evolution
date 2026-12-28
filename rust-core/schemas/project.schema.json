@@ -1,59 +1,151 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Kryzz scoped browser project selection, plan and manual prompt",
+  "title": "Kryzz scoped browser project, plan, manual handoff and direct preparation",
   "description": "Local operator receipts. Check uses app-review.schema.json. Never send these receipts or owner checks as a model prompt.",
   "oneOf": [
     {
-      "type":"object","additionalProperties":false,
-      "required":["schema","project","state"],
-      "properties":{"schema":{"const":"kryzz.project/v1"},"project":{"$ref":"#/$defs/id"},"state":{"const":"closed"}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema","project","state"],
+      "properties": {"schema":{"const":"kryzz.project/v1"},"project":{"$ref":"#/$defs/id"},"state":{"const":"closed"}}
     },
     {
-      "type":"object","additionalProperties":false,
-      "required":["schema","project","state","id","build","checks","protected","editable","files","goal","steps","tags","source_bytes","source_sha256","owner_sha256","scope_sha256","stopped","runtime_pinned"],
-      "properties":{
-        "schema":{"const":"kryzz.project/v1"},"project":{"$ref":"#/$defs/id"},"id":{"$ref":"#/$defs/id"},
-        "state":{"enum":["open","planned"]},"build":{"$ref":"route.schema.json"},
-        "checks":{"type":"integer","minimum":2,"maximum":24},"protected":{"type":"integer","minimum":1,"maximum":23},
-        "editable":{"$ref":"#/$defs/files","maxItems":12},"files":{"$ref":"#/$defs/files"},
-        "goal":{"type":"string","minLength":1,"maxLength":1600},
-        "steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","minLength":1,"maxLength":360}},
-        "tags":{"type":"array","minItems":1,"maxItems":10,"items":{"$ref":"#/$defs/id"}},
-        "source_bytes":{"type":"integer","minimum":1,"maximum":196608},
-        "source_sha256":{"$ref":"#/$defs/hash"},"owner_sha256":{"$ref":"#/$defs/hash"},"scope_sha256":{"$ref":"#/$defs/hash"},
-        "stopped":{"type":"boolean"},"runtime_pinned":{"type":"boolean"}
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema","project","state","id","build","checks","protected","editable","files","goal","steps","tags","source_bytes","source_sha256","owner_sha256","scope_sha256","stopped","runtime_pinned"],
+      "properties": {
+        "schema": {"const":"kryzz.project/v1"},
+        "project": {"$ref":"#/$defs/id"},
+        "id": {"$ref":"#/$defs/id"},
+        "state": {"enum":["open","planned"]},
+        "build": {"$ref":"route.schema.json"},
+        "checks": {"type":"integer","minimum":2,"maximum":24},
+        "protected": {"type":"integer","minimum":1,"maximum":23},
+        "editable": {"$ref":"#/$defs/files","maxItems":12},
+        "files": {"$ref":"#/$defs/files"},
+        "goal": {"type":"string","minLength":1,"maxLength":1600},
+        "steps": {"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","minLength":1,"maxLength":360}},
+        "tags": {"type":"array","minItems":1,"maxItems":10,"items":{"$ref":"#/$defs/id"}},
+        "source_bytes": {"type":"integer","minimum":1,"maximum":196608},
+        "source_sha256": {"$ref":"#/$defs/hash"},
+        "owner_sha256": {"$ref":"#/$defs/hash"},
+        "scope_sha256": {"$ref":"#/$defs/hash"},
+        "stopped": {"type":"boolean"},
+        "runtime_pinned": {"type":"boolean"}
       }
     },
     {
-      "type":"object","additionalProperties":false,
-      "required":["schema","id","send_only","route","request_sha256","public_sha256","calls","references","used","budget"],
-      "properties":{
-        "schema":{"const":"kryzz.project-prompt/v1"},"id":{"$ref":"#/$defs/job"},
-        "send_only":{"const":"request.json"},"calls":{"const":0},
-        "request_sha256":{"$ref":"#/$defs/hash"},"public_sha256":{"$ref":"#/$defs/hash"},
-        "route":{"$ref":"route.schema.json","properties":{"role":{"const":"build"},"provider":{"enum":["manual","alibaba"]}}},
-        "used":{"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}@[1-9][0-9]*$"}},
-        "references":{"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^(builtin|installed)/[a-z0-9][a-z0-9._-]{0,47}$"}},
-        "budget":{
-          "type":"object","additionalProperties":false,
-          "required":["max_calls","seconds","max_changed_bytes","prompt_sha256","scope_sha256","routes_sha256"],
-          "properties":{
-            "max_calls":{"const":0},"seconds":{"type":"integer","minimum":1,"maximum":180},
-            "max_changed_bytes":{"type":"integer","minimum":1,"maximum":196608},
-            "prompt_sha256":{"$ref":"#/$defs/hash"},"scope_sha256":{"$ref":"#/$defs/hash"},"routes_sha256":{"$ref":"#/$defs/hash"}
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema","id","send_only","route","request_sha256","public_sha256","calls","references","used","budget"],
+      "properties": {
+        "schema": {"const":"kryzz.project-prompt/v1"},
+        "id": {"$ref":"#/$defs/job"},
+        "send_only": {"const":"request.json"},
+        "calls": {"const":0},
+        "request_sha256": {"$ref":"#/$defs/hash"},
+        "public_sha256": {"$ref":"#/$defs/hash"},
+        "route": {"$ref":"route.schema.json","properties":{"role":{"const":"build"},"provider":{"enum":["manual","alibaba"]}}},
+        "used": {"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}@[1-9][0-9]*$"}},
+        "references": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type":"string","pattern":"^(builtin|installed)/[a-z0-9][a-z0-9._-]{0,47}$"}
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_calls","seconds","max_changed_bytes","prompt_sha256","scope_sha256","routes_sha256"],
+          "properties": {
+            "max_calls": {"const":0},
+            "seconds": {"type":"integer","minimum":1,"maximum":180},
+            "max_changed_bytes": {"type":"integer","minimum":1,"maximum":196608},
+            "prompt_sha256": {"$ref":"#/$defs/hash"},
+            "scope_sha256": {"$ref":"#/$defs/hash"},
+            "routes_sha256": {"$ref":"#/$defs/hash"}
+          }
+        },
+        "interactive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode","command","automated","instructions"],
+          "properties": {
+            "mode": {"const":"user_operated"},
+            "command": {"const":"opencode"},
+            "automated": {"const":false},
+            "instructions": {"type":"string","minLength":1}
           }
         }
-      }
+      },
+      "if": {"required":["interactive"]},
+      "then": {"properties":{"route":{"properties":{"provider":{"const":"manual"}}}}}
     },
     {
-      "type":"object","additionalProperties":false,"required":["id","state"],
-      "properties":{"id":{"$ref":"#/$defs/job"},"state":{"const":"cancelled"}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema","id","route","request_sha256","public_sha256","calls","references","used","budget","direct"],
+      "properties": {
+        "schema": {"const":"kryzz.project-prompt/v1"},
+        "id": {"$ref":"#/$defs/job"},
+        "calls": {"const":0},
+        "request_sha256": {"$ref":"#/$defs/hash"},
+        "public_sha256": {"$ref":"#/$defs/hash"},
+        "route": {
+          "$ref": "route.schema.json",
+          "properties": {"role":{"const":"build"},"provider":{"enum":["openrouter","deepseek","openai"]}}
+        },
+        "used": {"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}@[1-9][0-9]*$"}},
+        "references": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type":"string","pattern":"^(builtin|installed)/[a-z0-9][a-z0-9._-]{0,47}$"}
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_calls","seconds","max_changed_bytes","prompt_sha256","scope_sha256","routes_sha256"],
+          "properties": {
+            "max_calls": {"type":"integer","minimum":1,"maximum":2},
+            "seconds": {"type":"integer","minimum":1,"maximum":180},
+            "max_changed_bytes": {"type":"integer","minimum":1,"maximum":196608},
+            "prompt_sha256": {"$ref":"#/$defs/hash"},
+            "scope_sha256": {"$ref":"#/$defs/hash"},
+            "routes_sha256": {"$ref":"#/$defs/hash"}
+          }
+        },
+        "direct": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider","model","endpoint","credential_env","max_calls","seconds","tokens","output","first_request_sha256","approval_sha256"],
+          "properties": {
+            "provider": {"enum":["openrouter","deepseek","openai"]},
+            "model": {"type":"string","minLength":1,"maxLength":160,"pattern":"^[A-Za-z0-9][A-Za-z0-9._:/-]*$"},
+            "endpoint": {"type":"string"},
+            "credential_env": {"type":"string"},
+            "max_calls": {"type":"integer","minimum":1,"maximum":2},
+            "seconds": {"type":"integer","minimum":1,"maximum":90},
+            "tokens": {"type":"integer","minimum":1,"maximum":100000},
+            "output": {"type":"integer","minimum":1,"maximum":8192},
+            "first_request_sha256": {"$ref":"#/$defs/hash"},
+            "approval_sha256": {"$ref":"#/$defs/hash"}
+          },
+          "oneOf": [{"properties":{"credential_env":{"const":"OPENROUTER_API_KEY"},"endpoint":{"const":"https://openrouter.ai/api/v1/chat/completions"},"provider":{"const":"openrouter"}}},{"properties":{"credential_env":{"const":"DEEPSEEK_API_KEY"},"endpoint":{"const":"https://api.deepseek.com/chat/completions"},"provider":{"const":"deepseek"}}},{"properties":{"credential_env":{"const":"OPENAI_API_KEY"},"endpoint":{"const":"https://api.openai.com/v1/chat/completions"},"provider":{"const":"openai"}}}]
+        }
+      },
+      "oneOf": [{"properties":{"route":{"properties":{"provider":{"const":"openrouter"}}},"direct":{"properties":{"provider":{"const":"openrouter"}}}}},{"properties":{"route":{"properties":{"provider":{"const":"deepseek"}}},"direct":{"properties":{"provider":{"const":"deepseek"}}}}},{"properties":{"route":{"properties":{"provider":{"const":"openai"}}},"direct":{"properties":{"provider":{"const":"openai"}}}}}],
+      "anyOf": [{"properties":{"budget":{"properties":{"max_calls":{"const":1}}},"direct":{"properties":{"max_calls":{"const":1}}}}},{"properties":{"budget":{"properties":{"max_calls":{"const":2}}},"direct":{"properties":{"max_calls":{"const":2}}}}}]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id","state"],
+      "properties": {"id":{"$ref":"#/$defs/job"},"state":{"const":"cancelled"}}
     }
   ],
-  "$defs":{
-    "hash":{"type":"string","minLength":64,"maxLength":64,"pattern":"^[0-9a-f]{64}$"},
-    "id":{"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}$"},
-    "job":{"type":"string","pattern":"^job-[0-9a-f]{10}$"},
-    "files":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":170}}
+  "$defs": {
+    "hash": {"type":"string","minLength":64,"maxLength":64,"pattern":"^[0-9a-f]{64}$"},
+    "id": {"type":"string","pattern":"^[a-z0-9][a-z0-9._-]{0,47}$"},
+    "job": {"type":"string","pattern":"^job-[0-9a-f]{10}$"},
+    "files": {"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":170}}
   }
 }

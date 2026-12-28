@@ -529,3 +529,166 @@ fn default_and_inherited_legacy_homes_are_preserved() {
     assert_eq!(fs::read_dir(old).unwrap().count(), 1);
     assert_eq!(fs::read_dir(legacy).unwrap().count(), 2);
 }
+
+#[test]
+fn direct_cli_reports_true_scope_and_fails_closed_before_network() {
+    let d = Lab::new();
+    let c = d.cli(&["capabilities"], 0);
+    assert_eq!(c["features"]["direct_api"], true);
+    assert_eq!(c["direct"]["live_tested"], false);
+    assert_eq!(c["direct"]["services"].as_array().unwrap().len(), 3);
+    assert_eq!(c["direct"]["transport_requires_docker"], false);
+    assert_eq!(c["direct"]["verification_requires_docker"], true);
+    let providers = d.cli(&["providers", "--role", "build"], 0);
+    for row in providers["providers"].as_array().unwrap() {
+        let expected = match row["id"].as_str().unwrap() {
+            "manual" | "alibaba" => "manual",
+            "openai" | "openrouter" | "deepseek" => "direct_api",
+            "native" => "blocked_native",
+            _ => "unavailable",
+        };
+        assert_eq!(row["project_build"], expected);
+    }
+    d.plan();
+    let prompt = [
+        "project",
+        "prompt",
+        "plan",
+        "--prompt-file",
+        "prompt.txt",
+        "--max-calls",
+        "2",
+        "--seconds",
+        "120",
+        "--max-changed-bytes",
+        "1024",
+        "--out",
+        "job",
+    ];
+    for (provider, model) in [
+        ("native", "openai/demo"),
+        ("groq", "demo"),
+        ("openrouter", "openrouter/free"),
+        ("openai", "latest"),
+    ] {
+        d.cli(&["app", "route", "build", provider, model], 0);
+        d.cli(&prompt, 2);
+    }
+    d.cli(
+        &[
+            "app",
+            "route",
+            "build",
+            "openrouter",
+            "vendor/model",
+            "--endpoint",
+            "https://example.invalid",
+        ],
+        2,
+    );
+    d.cli(
+        &[
+            "app",
+            "route",
+            "build",
+            "openrouter",
+            "vendor/model",
+            "--seconds",
+            "30",
+            "--output",
+            "1000",
+            "--tokens",
+            "32000",
+        ],
+        0,
+    );
+    assert_eq!(
+        d.cli(&["app", "engine-plan"], 0)["execution"],
+        "project_approval_required"
+    );
+    let job = d.cli(&prompt, 0);
+    let grant = d.json("job/operator.json");
+    assert_eq!(job["direct"], grant);
+    assert_eq!(grant["provider"], "openrouter");
+    assert_eq!(
+        grant["endpoint"],
+        "https://openrouter.ai/api/v1/chat/completions"
+    );
+    assert_eq!(grant["credential_env"], "OPENROUTER_API_KEY");
+    assert_eq!(
+        grant["first_request_sha256"],
+        sha(d.text("job/transport.json"))
+    );
+    assert_eq!(job["calls"], 0);
+    let b = d.json("job/transport.json");
+    assert_eq!(b["max_completion_tokens"], 1000);
+    assert_eq!(b["provider"]["allow_fallbacks"], false);
+    assert!(!b.to_string().contains("retained-rate"));
+    let id = job["id"].as_str().unwrap();
+    let send = [
+        "project",
+        "send",
+        "plan",
+        "job",
+        "--expect",
+        grant["approval_sha256"].as_str().unwrap(),
+        "--out",
+        "result",
+        "--allow-share",
+        "--allow-live",
+        "--allow-spend",
+    ];
+    d.cli(&send[..10], 2);
+    // The subprocess inherits no provider credentials, even if the developer has keys.
+    let unavailable = Command::new(env!("CARGO_BIN_EXE_kryzz"))
+        .env_clear()
+        .env("PATH", "")
+        .current_dir(d.0.path())
+        .args(["--home", "private", "-p", "garage", "--json"])
+        .args(send)
+        .output()
+        .unwrap();
+    assert_eq!(unavailable.status.code(), Some(2));
+    assert!(unavailable.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&unavailable.stderr).contains("OPENROUTER_API_KEY"));
+    assert_eq!(d.cli(&["app", "inspect", id], 0)["calls_reserved"], 0);
+    assert_eq!(d.cli(&["app", "status"], 0)["pending"], json!([id]));
+    d.cli(&["project", "cancel", id], 0);
+    d.cli(&send, 2);
+    assert!(!d.path("result").exists());
+}
+
+#[test]
+fn subscription_handoff_only_describes_a_user_operated_command() {
+    let d = Lab::new();
+    d.plan();
+    let args = [
+        "project",
+        "prompt",
+        "plan",
+        "--message",
+        MESSAGE,
+        "--max-calls",
+        "0",
+        "--seconds",
+        "90",
+        "--max-changed-bytes",
+        "1024",
+        "--opencode",
+        "--out",
+        "handoff",
+    ];
+    d.cli(
+        &["app", "route", "build", "deepseek", "deepseek-v4-flash"],
+        0,
+    );
+    d.cli(&args, 2);
+    d.cli(&["app", "route", "build", "manual"], 0);
+    let r = d.cli(&args, 0);
+    assert_eq!(r["calls"], 0);
+    assert_eq!(r["interactive"]["mode"], "user_operated");
+    assert_eq!(r["interactive"]["command"], "opencode");
+    assert_eq!(r["interactive"]["automated"], false);
+    assert!(!d.path("handoff/transport.json").exists());
+    assert!(!d.text("handoff/request.json").contains("opencode"));
+}

@@ -20,8 +20,8 @@ use std::{ffi::OsString, path::PathBuf, process::ExitCode};
 #[command(
     name = "kryzz",
     version,
-    about = "Kryzz Evolution • offline Rust workbench",
-    after_help = "Start with kryzz -p studio project open OWNER.json SOURCE or kryzz demo. App grading needs a trusted local Docker image. Live model and research calls are blocked."
+    about = "Kryzz Evolution • Rust workbench",
+    after_help = "Start with kryzz -p studio project open OWNER.json SOURCE or kryzz demo. App grading needs a trusted local Docker image. Direct API requests require a reviewed job, explicit consent and a supported key."
 )]
 struct Cli {
     /// Private native state root. Defaults to KRYZZ_HOME or ~/.kryzz-native.
@@ -290,7 +290,7 @@ fn dispatch(cli: &Cli, cmd: &Cmd) -> Result<Value> {
         Cmd::Providers(args)
         | Cmd::App {
             action: App::Providers(args),
-        } => return providers::catalog(args),
+        } => return providers::project_catalog(args),
         Cmd::Extract { file, function } => {
             return Ok(json!({"source":evaluator::excerpt(&work::module(file)?.1,function)?}))
         }

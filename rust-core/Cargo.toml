@@ -1,10 +1,10 @@
 [package]
 name = "kryzz-core"
-version = "0.4.0-rust.3"
+version = "0.4.0-rust.4"
 edition = "2021"
 rust-version = "1.91"
 license = "Apache-2.0"
-description = "Offline Kryzz Evolution CLI and evidence-gated learning core"
+description = "Kryzz Evolution CLI with consent-bound model proposals and evidence-gated learning"
 publish = false
 
 [workspace]
@@ -27,6 +27,10 @@ similar = "2.7"
 tempfile = "3.20"
 time = { version = "0.3", features = ["formatting", "parsing"] }
 unicode-casefold = "0.2"
+ureq = { version = "=3.3.0", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+rustls = { version = "=0.23.49", default-features = false, features = ["std","ring","tls12"] }
 
 [profile.release]
 strip = true

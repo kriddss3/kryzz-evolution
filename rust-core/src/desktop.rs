@@ -199,6 +199,279 @@ pub(crate) fn pinned_engine(path: &Path, expected: &str, cwd: &Path) -> Result<(
     Ok((isolated(path, &engine, cwd), engine))
 }
 
+#[cfg(unix)]
+mod x11 {
+    use super::*;
+    use std::{io::Seek, os::unix::fs::MetadataExt};
+
+    // Only Unix-local :display or :display.screen. Exclude hostnames,
+    // transports, signed numbers, empty components and ambiguous spellings.
+    fn display_number(display: &str) -> Option<&str> {
+        let local = display.strip_prefix(':')?;
+        let (number, screen) = local.split_once('.').unwrap_or((local, "0"));
+        (number.parse::<u16>().ok()?.to_string() == number
+            && screen.parse::<u8>().ok()?.to_string() == screen)
+            .then_some(number)
+    }
+
+    fn authority_name(path: &Path) -> bool {
+        let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+            return false;
+        };
+        matches!(name, ".Xauthority" | "Xauthority")
+            || [".mutter-Xwaylandauth.", "xauth_"].iter().any(|prefix| {
+                name.strip_prefix(prefix).is_some_and(|suffix| {
+                    (6..=32).contains(&suffix.len())
+                        && suffix.bytes().all(|c| c.is_ascii_alphanumeric())
+                })
+            })
+    }
+
+    fn word(file: &mut File) -> io::Result<u16> {
+        let mut bytes = [0; 2];
+        file.read_exact(&mut bytes)?;
+        Ok(u16::from_be_bytes(bytes))
+    }
+
+    // The authority format consists of a family and four length-prefixed
+    // fields. Check the entire bounded framing and seek past cookie bytes.
+    // Never copy cookies into the environment, logs or a second file.
+    fn verify_authority(path: &Path, meta: fs::Metadata, number: &str) -> Result<()> {
+        const LIMIT: usize = 64 * 1024;
+        const PROTOCOL: &[u8; 18] = b"MIT-MAGIC-COOKIE-1";
+        ensure!(
+            meta.is_file()
+                && meta.nlink() == 1
+                && meta.uid() == rustix::process::geteuid().as_raw()
+                && matches!(meta.mode() & 0o7777, 0o400 | 0o600),
+            "Invalid X11 authority permissions."
+        );
+        let mut file = File::open(path)?;
+        regular(&file, LIMIT)?;
+        let opened = file.metadata()?;
+        ensure!(
+            (opened.dev(), opened.ino(), opened.mode(), opened.uid())
+                == (meta.dev(), meta.ino(), meta.mode(), meta.uid()),
+            "X11 authority changed."
+        );
+        let mut found = false;
+        while file.stream_position()? < opened.len() {
+            let family = word(&mut file)?;
+            let address_len = word(&mut file)?;
+            file.seek_relative(i64::from(address_len))?;
+            let n = usize::from(word(&mut file)?);
+            let mut digits = [0u8; 5];
+            ensure!(n <= digits.len(), "Invalid X11 display number.");
+            file.read_exact(&mut digits[..n])?;
+            let mut protocol = [0u8; 18];
+            ensure!(word(&mut file)? == 18, "Unexpected X11 protocol.");
+            file.read_exact(&mut protocol)?;
+            ensure!(
+                &protocol == PROTOCOL && word(&mut file)? == 16,
+                "Invalid X11 authority."
+            );
+            file.seek_relative(16)?;
+            // FamilyLocal or FamilyWild, scoped to the selected display.
+            found |= matches!(family, 256 | 65535) && &digits[..n] == number.as_bytes();
+        }
+        ensure!(
+            found && file.stream_position()? == opened.len(),
+            "Missing X11 authority."
+        );
+        Ok(())
+    }
+
+    pub(super) fn configure(
+        command: &mut Command,
+        display: &str,
+        authority: Option<PathBuf>,
+        home: Option<PathBuf>,
+    ) {
+        let Some(number) = display_number(display) else {
+            return;
+        };
+        let explicit = authority.is_some();
+        if let Some(path) = authority.or_else(|| home.map(|h| h.join(".Xauthority"))) {
+            if !authority_name(&path) || trusted(&path).is_err() {
+                return;
+            }
+            match path.symlink_metadata() {
+                Ok(meta) => {
+                    if verify_authority(&path, meta, number).is_err() {
+                        return;
+                    }
+                    command.env("XAUTHORITY", path);
+                }
+                // An access-controlled local display can have no authority
+                // file. Never replace an explicit but unusable path.
+                Err(e) if !explicit && e.kind() == io::ErrorKind::NotFound => {}
+                Err(_) => return,
+            }
+        }
+        command.env("DISPLAY", display);
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        fn synthetic(path: &Path, family: u16, number: &str) {
+            let mut record = family.to_be_bytes().to_vec();
+            for field in [
+                b"local".as_slice(),
+                number.as_bytes(),
+                b"MIT-MAGIC-COOKIE-1",
+                &[0xa5; 16],
+            ] {
+                record.extend((field.len() as u16).to_be_bytes());
+                record.extend(field);
+            }
+            fs::write(path, record).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+
+        fn configured(display: &str, file: Option<&Path>, home: &Path) -> usize {
+            let mut cmd = Command::new("unused");
+            cmd.env_clear();
+            configure(
+                &mut cmd,
+                display,
+                file.map(PathBuf::from),
+                Some(home.to_owned()),
+            );
+            cmd.get_envs().count()
+        }
+
+        #[test]
+        fn only_local_x11_displays_and_matching_authorities() {
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path();
+            let default = home.join(".Xauthority");
+            assert_eq!(configured(":7", None, home), 1);
+            synthetic(&default, 256, "7");
+            assert_eq!(configured(":7.0", None, home), 2);
+            for display in [
+                "", ":.", ":7.", ":7.0.1", ":+7", ":7.256", ":65536", "host:7", "tcp/:7", ":7\n",
+                ":8",
+            ] {
+                assert_eq!(configured(display, None, home), 0, "{display:?}");
+            }
+            for name in ["Xauthority", ".mutter-Xwaylandauth.ZE2t1o", "xauth_123ABC"] {
+                let path = home.join(name);
+                synthetic(&path, 65535, "7");
+                assert_eq!(configured(":7", Some(&path), home), 2);
+            }
+            // No implicit fallback to the good default file on explicit failure.
+            let path = home.join("Xauthority");
+            synthetic(&path, 0, "7");
+            assert_eq!(configured(":7", Some(&path), home), 0);
+            synthetic(&path, 256, "7");
+            let bytes = fs::read(&path).unwrap();
+            for invalid in [
+                bytes[..bytes.len() - 1].to_vec(),
+                [bytes.as_slice(), b"!"].concat(),
+                vec![0; 65537],
+            ] {
+                fs::write(&path, invalid).unwrap();
+                assert_eq!(configured(":7", Some(&path), home), 0);
+            }
+        }
+
+        #[test]
+        fn rejects_links_unsafe_permissions_and_unrelated_files() {
+            let dir = tempfile::tempdir().unwrap();
+            let home = dir.path();
+            let auth = home.join(".Xauthority");
+            synthetic(&auth, 256, "1");
+            let other = home.join("unrelated");
+            synthetic(&other, 256, "1");
+            for path in [other, PathBuf::from(".Xauthority"), home.join("Xauthority")] {
+                assert_eq!(configured(":1", Some(&path), home), 0);
+            }
+            let linked = home.join("Xauthority");
+            symlink(&auth, &linked).unwrap();
+            assert_eq!(configured(":1", Some(&linked), home), 0);
+            fs::remove_file(&linked).unwrap();
+            fs::hard_link(&auth, &linked).unwrap();
+            assert_eq!(configured(":1", None, home), 0);
+            fs::remove_file(&linked).unwrap();
+            for mode in [0o640, 0o604, 0o700] {
+                fs::set_permissions(&auth, fs::Permissions::from_mode(mode)).unwrap();
+                assert_eq!(configured(":1", None, home), 0);
+            }
+            fs::set_permissions(&auth, fs::Permissions::from_mode(0o400)).unwrap();
+            assert_eq!(configured(":1", None, home), 2);
+        }
+
+        // No X server, GUI or user display is involved. Bind the destination
+        // first, then inspect a real client's initial setup message only.
+        #[cfg(target_os = "linux")]
+        #[test]
+        #[ignore = "requires /usr/bin/xdpyinfo and Linux abstract Unix sockets"]
+        fn synthetic_x11_client_handshake() -> io::Result<()> {
+            use std::{
+                os::{
+                    linux::net::SocketAddrExt,
+                    unix::net::{SocketAddr, UnixListener},
+                },
+                time::{Duration, Instant},
+            };
+            let dir = tempfile::tempdir()?;
+            let (number, listener) = (48000..49000)
+                .find_map(|n| {
+                    let address = format!("/tmp/.X11-unix/X{n}");
+                    if Path::new(&address).symlink_metadata().is_ok() {
+                        return None;
+                    }
+                    let addr = SocketAddr::from_abstract_name(address.as_bytes()).ok()?;
+                    Some((n, UnixListener::bind_addr(&addr).ok()?))
+                })
+                .expect("private display number");
+            listener.set_nonblocking(true)?;
+            let auth = dir.path().join(".mutter-Xwaylandauth.Test01");
+            synthetic(&auth, 65535, &number.to_string());
+            let mut cmd = Command::new("/usr/bin/xdpyinfo");
+            cmd.env_clear()
+                .current_dir(dir.path())
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            configure(&mut cmd, &format!(":{number}.0"), Some(auth), None);
+            assert_eq!(cmd.get_envs().count(), 2);
+            let mut child = cmd.spawn()?;
+            let inspect = || -> io::Result<[u8; 48]> {
+                let deadline = Instant::now() + Duration::from_secs(3);
+                loop {
+                    match listener.accept() {
+                        Ok((mut client, _)) => {
+                            client.set_read_timeout(Some(Duration::from_secs(2)))?;
+                            let mut hello = [0u8; 48];
+                            client.read_exact(&mut hello)?;
+                            return Ok(hello);
+                        }
+                        Err(e)
+                            if e.kind() == io::ErrorKind::WouldBlock
+                                && Instant::now() < deadline =>
+                        {
+                            std::thread::sleep(Duration::from_millis(10));
+                        }
+                        Err(e) => return Err(e),
+                    }
+                }
+            };
+            let packet = inspect();
+            let _ = child.kill();
+            child.wait()?;
+            let hello = packet?;
+            assert_eq!(u16::from_ne_bytes([hello[2], hello[3]]), 11);
+            assert_eq!(&hello[12..30], b"MIT-MAGIC-COOKIE-1");
+            assert!(hello[32..] == [0xa5; 16]);
+            Ok(())
+        }
+    }
+}
+
 fn start(mut command: Command, cli: &Path, base: &Path, project: &str) -> Result<u32> {
     command
         .env("KRYZZ_NATIVE_CLI", cli)
@@ -214,11 +487,12 @@ fn start(mut command: Command, cli: &Path, base: &Path, project: &str) -> Result
     #[cfg(unix)]
     {
         if let Ok(display) = env::var("DISPLAY") {
-            if display.strip_prefix(':').is_some_and(|s| {
-                !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit() || c == b'.')
-            }) {
-                command.env("DISPLAY", display);
-            }
+            x11::configure(
+                &mut command,
+                &display,
+                env::var_os("XAUTHORITY").map(PathBuf::from),
+                env::var_os("HOME").map(PathBuf::from),
+            );
         }
         if let Ok(name) = env::var("WAYLAND_DISPLAY") {
             if slug(&name).is_ok() {

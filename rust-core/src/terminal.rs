@@ -18,7 +18,7 @@ pub(super) fn panel(cli: &Cli, cmd: &Cmd, watch: u64, width: usize, ascii: bool)
         let state = if row["stopped"] == true {
             "STOPPED"
         } else {
-            "OFFLINE"
+            "READY"
         };
         println!("{rule}");
         line(format!(
@@ -49,7 +49,7 @@ pub(super) fn panel(cli: &Cli, cmd: &Cmd, watch: u64, width: usize, ascii: bool)
                 ));
             }
         }
-        line("Manual exchange / Docker requires a verified runtime".into());
+        line("Manual or approved API / Docker required for grading".into());
         io::stdout().flush()?;
         let left = end.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -153,7 +153,7 @@ pub(super) fn render(cmd: &Cmd, r: &Value, as_json: bool) -> Result<()> {
             action: App::Providers(_),
         } => {
             println!(
-                "{} matching providers. Offline configuration only.",
+                "{} matching providers. Project build support is shown separately.",
                 r["count"]
             );
             for row in r["providers"]
@@ -161,9 +161,10 @@ pub(super) fn render(cmd: &Cmd, r: &Value, as_json: bool) -> Result<()> {
                 .context("Missing provider directory.")?
             {
                 println!(
-                    "{:<18} {:<25} {}",
+                    "{:<18} {:<25} {:<16} {}",
                     row["id"].as_str().unwrap_or(""),
                     row["title"].as_str().unwrap_or(""),
+                    row["project_build"].as_str().unwrap_or("unavailable"),
                     row["via"]
                 );
                 if r["count"] == 1 {
@@ -230,9 +231,7 @@ pub(super) fn shell(cli: Cli) -> Result<u8> {
         argv.extend(args.into_iter().map(OsString::from));
         report(execute(argv, false));
     };
-    println!(
-        "Kryzz Evolution   •   Manual projects   •   Live coding unavailable   •   ? for commands"
-    );
+    println!("Kryzz Evolution   •   Manual or approved direct API projects   •   ? for commands");
     let storage = kryzz_core::storage(&home);
     if storage["legacy_state"] == "directory_present" {
         println!("Earlier projects remain in .kryzz-evolution. This Rust build uses separate state and has no SQLite migration.");

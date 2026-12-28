@@ -1,10 +1,12 @@
 # Core, companion and event boundary
 
-## Manual work
+## Project and manual work
 
 Use argument arrays and UTF-8, with no shell. Read one JSON value for each `--json` command, except the explicitly selected replay sequence below. Exit 0 indicates completion, 1 a failed verdict or gate, and 2 a block with a redacted diagnostic. Treat an interruption or broken pipe as terminal. Never retry automatically.
 
 For an operator-directed change, follow the [scoped project workflow](PROJECTS.md). A `project prompt` job is bound to that selection and the explicit budget. It must use `project check` and `project approve`. A manual packet with an explicit `library` extension is for a human operator only. The separate engine's v0.4 native packet parser does not accept this extension.
+
+Direct requests use the [fixed chat contract](PROVIDERS.md) in the Rust CLI. A direct project job starts prepared, reserves each HTTPS attempt durably while sending and enters pending only after an exact, scoped answer passes structural validation. The answer hash in the ledger is the canonical JSON digest. A blocked or cancelled dispatch grants no retry. A successful [proposal](../schemas/direct-proposal.schema.json) has no verdict or approval. The final receipt includes request and answer digests and token counts per turn. No provider text or tool stream is available through the manual event API. The native helper never receives this direct request or key.
 
 For an independent manual learning cycle, issue `app handoff PLAN --out JOBS`. The public `kryzz.exchange/v2` packet contains the selected source, goal, task constraints, notes, advice and a one-use ticket. The operator preset and the owner checks stay private. Submit an unassisted reply with `app cycle PLAN --answer ANSWER --out SESSION --max-calls 0` for an independent rules-based review. Use `app check` on an ordinary reference-assisted app request. No live tool, search or engine callback occurs.
 
@@ -32,14 +34,14 @@ kryzz --json research images --request images.json --dry-run
 
 * `catalog` returns the reviewed `kryzz.native-catalog/v1` for DeepSeek, OpenAI, Groq and both Parallel endpoints. The larger provider directory includes other saved configurations. A service listing cannot grant network access.
 * `replay` calls the real helper's synthetic two-turn protocol test. The CLI compares all seven incremental envelopes to the terminal feed and pins the full deterministic vector after validating the variable cycle, timestamps and elapsed time. The response is `kryzz.native-replay/v1` with `fixture=true`, `calls=0`, `approved=false`, a verified feed and two hashes. There is no candidate, project, learning evidence or Docker execution. `--events` returns the seven verified `kryzz.events/v1` lines followed by that summary, **after** reconciliation. This is buffered replay, with no live stream or project cursor. The manual event schema applies only to `app events`.
-* `probe` requests a local image by immutable `sha256:` ID and the reviewed worker digest. A missing or mismatched image blocks. The helper's successful `kryzz.native-probe/v1` describes that sandbox only. Even `live_supported=true` there would not enable live operations in this CLI. The core's `live_coding` capability remains false.
+* `probe` requests a local image by immutable `sha256:` ID and the reviewed worker digest. A missing or mismatched image blocks. The helper's successful `kryzz.native-probe/v1` describes that sandbox only. Even `live_supported=true` there would not enable live operations in this CLI. The core reports `features.native_live=false`. Its separate `live_coding=true` describes direct HTTPS support only.
 * `research` accepts the helper's public query file, for example `{"objective":"Find accessible navigation examples","search_queries":["keyboard menu patterns"]}`. A dry run returns the normalized request, approved endpoint and zero calls. No network access or URL fetching occurs. Search documents and engine results are never added to a project automatically.
 
 Windows and other platforms have no reviewed helper artifact in this build. They reject all companion commands. The core's Linux package does not bundle the helper, worker, OpenCode, Docker or an image. The catalog, replay and dry runs need only the reviewed helper. The probe additionally needs the operator's trusted local builder image.
 
-## Conditions before live integration
+## Conditions before native OpenCode live integration
 
-This build has no paid path. `app native-runtime`, `app native-demo`, automatic cycles, live research and `native run` are blocked. The live `EngineAdapter` remains rejecting. No earlier approval carries over to a later request. The following records the boundary for a separate, tested integration.
+This companion adapter has no paid path. `app native-runtime`, `app native-demo`, automatic cycles, live research and `native run` are blocked. The live `EngineAdapter` remains rejecting. No earlier approval carries over to a later request. The following records the boundary for a separate, tested integration.
 
 1. Verify the reviewed helper, compiled worker and OpenCode 2.6.7 binary, trusted local container image and cgroup v2 proof of CPU, memory and process quotas. Require the proof on every live operation before sending a real packet. Keep the builder image separate from the grader. No host project mounts, external worker network, account storage or evaluator data.
 2. Validate the saved native build route against the helper catalog and require explicit per-run native, live and spending consent. Reserve calls before dispatch. The helper needs 2–8 steps, equal steps and calls, 1–90 seconds, up to 8,192 output tokens and a total at least that large, at most 100,000. Forward only the selected credential to the approved host process. No automatic provider selection or retry.

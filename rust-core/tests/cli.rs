@@ -427,7 +427,7 @@ fn status_panel_enforces_bounds_and_json_returns_one_snapshot() {
     let text = String::from_utf8(panel.stdout).unwrap();
     assert!(text.is_ascii());
     assert!(text.lines().all(|l| l.len() <= 42));
-    assert_eq!(text.matches("KRYZZ  /  OFFLINE").count(), 2);
+    assert_eq!(text.matches("KRYZZ  /  READY").count(), 2);
     cli(&d, &["app", "panel", "--watch", "121"], 2);
     cli(&d, &["app", "panel", "--width", "23"], 2);
     let v = cli(&d, &["app", "panel", "--watch", "1"], 0);

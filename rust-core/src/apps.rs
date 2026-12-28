@@ -198,7 +198,12 @@ pub fn status(p: &Project) -> Result<Value> {
     };
     let pending: Vec<_> = table(p, "tickets")?
         .iter()
-        .filter(|(_, row)| row["state"] == "pending")
+        .filter(|(_, row)| {
+            matches!(
+                row["state"].as_str(),
+                Some("pending" | "prepared" | "sending")
+            )
+        })
         .map(|(key, _)| key)
         .collect();
     Ok(json!({
@@ -292,7 +297,7 @@ fn panel(p: &Project) -> Result<Value> {
         "lesson":recent(proposals),"notes":p.data["notes"].as_array().context("Invalid notes.")?.len(),
         "cards":p.data["gamekit"]["records"].as_object().map_or(0, Map::len),
         "routes":providers::routes(p)?,"runtime":p.data["app_runtime"],
-        "pending":table(p,"tickets")?.values().filter(|v| v["state"]=="pending").count(),
+        "pending":table(p,"tickets")?.values().filter(|v|matches!(v["state"].as_str(),Some("pending"|"prepared"|"sending"))).count(),
         "plans":table(p,"plans")?.len(),"skills":skills
     }))
 }
@@ -587,7 +592,12 @@ fn preflight(
     ensure!(
         ticket["task"] == plan.owner.id
             && ticket["id"] == reply.ticket
-            && ticket["backend"] == "manual"
+            && (ticket["backend"] == "manual"
+                || (ticket["backend"] == "direct"
+                    && ticket["project_prompt"].is_object()
+                    && ticket["answer_sha256"] == digest(&reply)
+                    && ticket["calls_reserved"] == ticket["direct"]["max_calls"]
+                    && ticket["proposal"]["approved"] == false))
             && ticket["state"] == "pending"
             && ticket["context"] == context(p)?,
         "Expired, reused or mismatched ticket."
@@ -632,7 +642,7 @@ fn deadline() -> Instant {
 
 // Avoid unbounded diff work on a pathological collection of one-line edits.
 // Do not accept an approximate diff when similar hits its deadline.
-fn diff(plan: &Plan, files: &Files) -> Result<String> {
+pub(crate) fn diff(plan: &Plan, files: &Files) -> Result<String> {
     let end = Instant::now() + Duration::from_secs(5);
     let mut out = String::new();
     for key in plan.changes(files) {
@@ -779,6 +789,16 @@ fn grade_answer(
         if !ticket[field].is_null() {
             row[field] = ticket[field].clone();
         }
+    }
+    if ticket["backend"] == "direct" {
+        ensure!(
+            row["candidate"] == ticket["proposal"]["candidate_sha256"]
+                && row["diff"] == ticket["proposal"]["diff_sha256"],
+            "Direct candidate differs from the proposal."
+        );
+        row["provider"] = ticket["direct"]["provider"].clone();
+        row["model"] = ticket["direct"]["model"].clone();
+        row["calls"] = ticket["calls_reserved"].clone();
     }
     // A second read detects drift while the Docker worker was active.
     let confirmed = Plan::load_work(p, folder)?;
