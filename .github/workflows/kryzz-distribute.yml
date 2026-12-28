@@ -1,0 +1,179 @@
+name: Distribute one verified Kryzz proof
+on:
+  push:
+    branches: [ci/kryzz-distribute]
+    paths: [.github/workflows/kryzz-distribute.yml]
+permissions: {}
+concurrency:
+  group: kryzz-distribute-proof-2
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: >-
+      github.repository == 'kriddss3/kryzz-evolution' && github.repository_id == '1515047429' &&
+      github.event.repository.private == false && github.ref == 'refs/heads/ci/kryzz-distribute' &&
+      github.actor == 'kriddss3' && github.triggering_actor == 'kriddss3' &&
+      github.actor_id == '181084927' && github.run_attempt == 1 &&
+      startsWith(github.event.head_commit.message, 'Kryzz distribute 52374806995 ef2947cc1bd8f586d550831e6efda55377496e8d')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Verify owner approval and successful recovery
+        shell: python3 {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import json,os,subprocess
+          from pathlib import Path
+          def check(ok,msg):
+              if not ok:raise ValueError(msg)
+          def api(path):
+              return json.loads(subprocess.check_output(['gh','api','repos/kriddss3/kryzz-evolution/'+path]))
+          event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+          check(event['sender']['id']==event['repository']['owner']['id']==181084927 and event['sender']['login']=='kriddss3','owner')
+          check(event['head_commit']['message'].splitlines()[0]=='Kryzz distribute 52374806995 ef2947cc1bd8f586d550831e6efda55377496e8d','subject')
+          c=api('commits/'+os.environ['GITHUB_SHA'])
+          pin='ec9e75f4e4a2daa66b491c9e76d210769399dc3f'
+          check([p['sha'] for p in c['parents']]==[pin] and [(f['filename'],f['status']) for f in c['files']]==[('.github/workflows/kryzz-distribute.yml','added')],'single workflow on recovery pin')
+          run=52374806995
+          base=f'actions/runs/{run}/attempts/1'
+          r=api(base)
+          check((r['id'],r['workflow_id'],r['path'],r['head_sha'],r['head_branch'],r['event'],r['run_attempt'],r['status'],r['conclusion'])==(run,472043047,'.github/workflows/kryzz-recovery.yml',pin,'ci/kryzz-recovery','push',1,'completed','success'),'run')
+          check(r['repository']['id']==r['head_repository']['id']==1515047429 and not r['repository']['private'],'repository')
+          j,=api(base+'/jobs')['jobs']
+          check((j['id'],j['name'],j['run_id'],j['run_attempt'],j['head_sha'],j['status'],j['conclusion'])==(161999987715,'recover',run,1,pin,'completed','success'),'recovery job')
+          check(all(s['conclusion']=='success' for s in j['steps']) and any(s['name']=='Exercise the original installer, native version, CMD, prompt, rollback and PATH' for s in j['steps']),'Windows tests')
+          a=api('actions/artifacts/18084390345')
+          w=a['workflow_run']
+          check((a['id'],a['name'],a['size_in_bytes'],a['expired'],a['digest'])==(18084390345,'Kryzz-recovered-proof-1',215111569,False,'sha256:8de11467ddf191513b0eec50ad4dae24530b956a583a763f897fcd76ae23a3e0'),'proof artifact')
+          check((w['id'],w['head_sha'],w['head_branch'],w['repository_id'],w['head_repository_id'])==(run,pin,'ci/kryzz-recovery',1515047429,1515047429),'artifact run')
+          print('Owner, parent, recovery attempt, Windows tests and artifact identity confirmed')
+  distribute:
+    needs: gate
+    if: github.run_attempt == 1 && github.actor == 'kriddss3' && github.triggering_actor == 'kriddss3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: write
+    env:
+      PIN: ef2947cc1bd8f586d550831e6efda55377496e8d
+      REF: refs/heads/downloads/kryzz-v1-proof
+      URL: https://github.com/kriddss3/kryzz-evolution.git
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ec9e75f4e4a2daa66b491c9e76d210769399dc3f
+          persist-credentials: false
+          sparse-checkout: kryzz-ci
+          path: pin
+      - name: Retrieve the single pinned artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C pin rev-parse HEAD)" = ec9e75f4e4a2daa66b491c9e76d210769399dc3f
+          python3 -c 'from pathlib import Path; Path("command.py").write_bytes(Path("pin/kryzz-ci/command.py").read_bytes().rstrip()+b"\n")'
+          echo 'df8bf0a1523d91c16520741055f154045af1e04d10b4507b808585ac6183c50c  command.py' | sha256sum -c -
+          gh api --allow-escape-sequences repos/kriddss3/kryzz-evolution/actions/artifacts/18084390345/zip > proof.zip
+      - name: Verify every package byte without executing the package
+        shell: /usr/bin/python3 {0}
+        run: |
+          import base64,hashlib,json,os,re,subprocess,zipfile
+          from pathlib import Path
+          from cryptography.hazmat.primitives.asymmetric import rsa,padding
+          from cryptography.hazmat.primitives import hashes
+          def check(ok,what):
+              if not ok:raise ValueError(what)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def digest(f):return hashlib.file_digest(f,'sha256').hexdigest()
+          prefix='releases/windows-x64/proof/2/'
+          names=[prefix+'setup.ps1']+[prefix+'parts/2/'+str(i) for i in range(11)]
+          root=Path('payload')
+          root.mkdir()
+          with open('proof.zip','rb') as f:check(digest(f)=='8de11467ddf191513b0eec50ad4dae24530b956a583a763f897fcd76ae23a3e0','outer')
+          with zipfile.ZipFile('proof.zip') as z:
+              check(sorted(z.namelist())==sorted(names+'installer-template.txt portable.ps1 origin.json receipt.json reviewed.zip verify.ps1'.split()),'outer paths')
+              for name in names:
+                  p=root/name
+                  p.parent.mkdir(parents=True,exist_ok=True)
+                  p.write_bytes(z.read(name))
+              receipt=z.read('receipt.json')
+              Path('receipt.json').write_bytes(receipt)
+              r=json.loads(receipt)
+              o=json.loads(z.read('origin.json'))
+              check(sha(z.read('reviewed.zip'))=='356f407ab8c3af1666bc329a57a9633cb071691cfe0eadda30062ab5380c61ae','reviewed')
+          check(o['run']==52363753177 and o['recovery']=='52374806995' and o['packaging']==r['packaging']=='ec9e75f4e4a2daa66b491c9e76d210769399dc3f','packaging')
+          check(o['source']==r['source']=='5482dd155a5eb762c0efcfffcbbe289e249b47bd' and o['tree']==r['tree']=='13df07f0b61152c0396acd76f65f21327e7154f7','source')
+          setup=(root/names[0]).read_bytes()
+          check(sha(setup)==r['setup_sha256'].lower()=='d8963ea52c6c03dcb7683a4dc5883cccf2de9beb343896c8ab5e8330f10641c1','setup')
+          b64=lambda b:base64.b64decode(b,validate=True)
+          def field(name):
+              return b64(re.search(rb'\$'+name+rb"=\[Convert\]::FromBase64String\('([^']+)'\)",setup)[1])
+          check(sha(field(b'launcher'))==r['launcher_sha256'].lower()=='ea281ebcf0fd3948113080625d7078f9d4fc951ccfeafe83ac2e79b21d268f55','launcher')
+          n=int.from_bytes(b64(re.search(rb'<Modulus>([^<]+)</Modulus><Exponent>AQAB</Exponent>',setup)[1]),'big')
+          env=json.loads(field(b'manifest'))
+          data=b64(env['payload'])
+          rsa.RSAPublicNumbers(65537,n).public_key().verify(b64(env['signature']),data,padding.PKCS1v15(),hashes.SHA256())
+          m=json.loads(data)
+          check(m['commit']==r['source'] and m['version']==r['version']=='1.0.0' and m['serial']==r['serial']=='2' and len(m['chunks'])==11,'identity')
+          h=hashlib.sha256()
+          with open('pair.zip','xb') as out:
+              for path,want in zip(names[1:],m['chunks'],strict=True):
+                  b=(root/path).read_bytes()
+                  check(sha(b)==want,path)
+                  h.update(b)
+                  out.write(b)
+          check(h.hexdigest()==m['sha']==r['pair_sha256'].lower()=='a20c42f1796ebf3fc5e433a5c11060a676db2416e1f8499e5d99755bd6ccd7c4','pair')
+          files={e['name']:e['sha'] for e in m['files']}
+          check(len(files)==len(m['files'])==len(set(k.casefold() for k in files))==188,'file count')
+          check(files['opencode-cli.exe']=='33137b46cc2f428474cb0f7549549bc05a8da63c166f3aad06266f49ed11e0fa','CLI')
+          with zipfile.ZipFile('pair.zip') as z:
+              check(sorted(z.namelist())==sorted(files),'pair entries')
+              for k,v in files.items():
+                  check(re.fullmatch(r'[a-zA-Z0-9_./-]+',k) and all(p not in ['','.','..'] for p in k.split('/')) and (z.getinfo(k).external_attr>>16)&0o170000!=0o120000,k)
+                  with z.open(k) as f:check(digest(f)==v,k)
+          print('Verified setup, RSA manifest, launcher, 11 parts and 188 files')
+      - name: Reproduce the exact reviewed orphan commit
+        run: |
+          set -euo pipefail
+          cd payload
+          git init -q --initial-branch=downloads/kryzz-v1-proof
+          git -c core.autocrlf=false add -- releases/windows-x64/proof/2
+          export GIT_AUTHOR_NAME='github-actions[bot]' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          export GIT_AUTHOR_DATE='2026-12-28T20:04:46Z' GIT_COMMITTER_DATE='2026-12-28T20:04:46Z'
+          git -c commit.gpgsign=false commit -qm 'Kryzz Windows proof 1.0.0 serial 2 from recovery 52374806995'
+          git rev-parse HEAD HEAD^{tree}
+          git ls-tree -r --name-only HEAD
+          test "$(git rev-parse HEAD)" = "$PIN"
+          test "$(git rev-parse HEAD^{tree})" = 8c5793ab6f1a9604e4ce0eb6f314ed669ba98d41
+          test "$(git rev-list --count HEAD)" = 1
+      - name: Create only the new downloads branch
+        working-directory: payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          refs="$(git ls-remote --refs "$URL" "$REF")"
+          test -z "$refs" || { echo 'Destination exists, refusing to update'; exit 1; }
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --no-follow-tags "$URL" "$PIN:$REF"
+      - name: Verify public ref and all 12 raw files before emitting CMD
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote --refs "$URL" "$REF" | cut -f1)" = "$PIN"
+          ln -s payload/releases releases
+          for attempt in 1 2 3; do
+            if python3 -I command.py . "$PIN" d8963ea52c6c03dcb7683a4dc5883cccf2de9beb343896c8ab5e8330f10641c1 > install.txt; then
+              test "$(wc -l < install.txt)" = 1
+              cat install.txt
+              { echo 'Verified commit ef2947cc1bd8f586d550831e6efda55377496e8d'; echo '~~~cmd'; cat install.txt; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
