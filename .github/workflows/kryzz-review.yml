@@ -37,8 +37,8 @@ jobs:
           if (event['head_commit']['message'].rstrip('\n')!=subject or
               subprocess.check_output(['git','show','-s','--format=%B','HEAD']).decode().rstrip('\n')!=subject or
               subprocess.check_output(['git','rev-parse','HEAD']).decode().strip()!=os.environ['GITHUB_SHA'] or
-              (doc['version'],doc['serial'])!=('1.2.0','4')):
-              raise ValueError('Review requires exact subject, SHA and version 1.2.0 serial 4')
+              (doc['version'],doc['serial'])!=('1.3.0','6')):
+              raise ValueError('Review requires exact subject, SHA and version 1.3.0 serial 6')
           with open(os.environ['GITHUB_ENV'],'a') as out:
               print('REVIEW='+digest,file=out)
       - name: Reconstruct the reviewed tree without compiling
