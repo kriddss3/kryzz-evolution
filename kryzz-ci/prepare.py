@@ -20,41 +20,63 @@ def validate(man,files):
 def git(*args):
     return subprocess.check_output(["git","-C","up",*args]).decode().strip()
 NATIVE = {
-    "packages/desktop/apps/desktop/assets/icon-dev/128x128.png": "c8c10e1aa651b620e67c840e15c9a32b8d8f8af34dde13e2e07d2f074a4f25b4",
-    "packages/desktop/apps/desktop/assets/icon-dev/128x128@2x.png": "aeba65f6f1b4e2dee9a54284f516f46f4eb607cb6c16f1c4ad072861a9c8e4ae",
-    "packages/desktop/apps/desktop/assets/icon-dev/32x32.png": "c8ab2d3ca1a9d5f7f3907b8f30f33cd0956453b0814b8221621e544a53cab59c",
-    "packages/desktop/apps/desktop/assets/icon-dev/64x64.png": "52a827625907410131e9d1345c8896f05f03ae3a6b198272e8f90db7f78054cb",
-    "packages/desktop/apps/desktop/assets/icon-dev/art-512.png": "db364a2543d5d879d8247e1a2f0b56d918e4ac4071241448b0b9fda45fee013b",
-    "packages/desktop/apps/desktop/assets/icon-dev/icon-1024.png": "7d4ba1cbf94bbd2029b1d89e4c7580d6c82d09709e7cda0892696f175f0f7e5f",
-    "packages/desktop/apps/desktop/assets/icon-dev/icon.ico": "38bad4698dfa4a038aeaa0c627f0de3c99a93e9dbca38ff09f67f6fa3a81b840",
-    "packages/desktop/apps/desktop/assets/icon-dev/icon.png": "db364a2543d5d879d8247e1a2f0b56d918e4ac4071241448b0b9fda45fee013b",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/128.png": "c8c10e1aa651b620e67c840e15c9a32b8d8f8af34dde13e2e07d2f074a4f25b4",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/16.png": "5cbc7619a5d4d8b5c385567432dc19188399923340ed71fbb5d3e84e3cf5bfff",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/22.png": "0a50e376bf6fe9fcd458091df6404197872e0075f7f3335ed62bf74318fc5fb1",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/24.png": "c9d9f9f7825c9579a26411a7bac26b1be107f77e7ac4d8c3dc7f507fbd721c23",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/256.png": "aeba65f6f1b4e2dee9a54284f516f46f4eb607cb6c16f1c4ad072861a9c8e4ae",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/32.png": "c8ab2d3ca1a9d5f7f3907b8f30f33cd0956453b0814b8221621e544a53cab59c",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/48.png": "a3dbeae7a54a9a26bba6db622e5222e3b0e5307ea22e442d4d92936fd547d357",
-    "packages/desktop/apps/desktop/assets/icon-dev/linux/64.png": "52a827625907410131e9d1345c8896f05f03ae3a6b198272e8f90db7f78054cb",
-    "packages/desktop/apps/desktop/assets/icon-prod/128x128.png": "c8c10e1aa651b620e67c840e15c9a32b8d8f8af34dde13e2e07d2f074a4f25b4",
-    "packages/desktop/apps/desktop/assets/icon-prod/128x128@2x.png": "aeba65f6f1b4e2dee9a54284f516f46f4eb607cb6c16f1c4ad072861a9c8e4ae",
-    "packages/desktop/apps/desktop/assets/icon-prod/32x32.png": "c8ab2d3ca1a9d5f7f3907b8f30f33cd0956453b0814b8221621e544a53cab59c",
-    "packages/desktop/apps/desktop/assets/icon-prod/64x64.png": "52a827625907410131e9d1345c8896f05f03ae3a6b198272e8f90db7f78054cb",
-    "packages/desktop/apps/desktop/assets/icon-prod/art-512.png": "db364a2543d5d879d8247e1a2f0b56d918e4ac4071241448b0b9fda45fee013b",
-    "packages/desktop/apps/desktop/assets/icon-prod/icon.ico": "38bad4698dfa4a038aeaa0c627f0de3c99a93e9dbca38ff09f67f6fa3a81b840",
-    "packages/desktop/apps/desktop/assets/icon-prod/icon.png": "db364a2543d5d879d8247e1a2f0b56d918e4ac4071241448b0b9fda45fee013b",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/128.png": "c8c10e1aa651b620e67c840e15c9a32b8d8f8af34dde13e2e07d2f074a4f25b4",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/16.png": "5cbc7619a5d4d8b5c385567432dc19188399923340ed71fbb5d3e84e3cf5bfff",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/22.png": "0a50e376bf6fe9fcd458091df6404197872e0075f7f3335ed62bf74318fc5fb1",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/24.png": "c9d9f9f7825c9579a26411a7bac26b1be107f77e7ac4d8c3dc7f507fbd721c23",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/256.png": "aeba65f6f1b4e2dee9a54284f516f46f4eb607cb6c16f1c4ad072861a9c8e4ae",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/32.png": "c8ab2d3ca1a9d5f7f3907b8f30f33cd0956453b0814b8221621e544a53cab59c",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/48.png": "a3dbeae7a54a9a26bba6db622e5222e3b0e5307ea22e442d4d92936fd547d357",
-    "packages/desktop/apps/desktop/assets/icon-prod/linux/64.png": "52a827625907410131e9d1345c8896f05f03ae3a6b198272e8f90db7f78054cb",
+    "packages/desktop/apps/desktop/assets/icon-dev/128x128.png": "3c7271f538eac38e26c6cab890426af3e95de6a16c0e556047968fdca1ad0eda",
+    "packages/desktop/apps/desktop/assets/icon-dev/128x128@2x.png": "6dcdf086b275873a7a829b17904a3c235102af2d3a7974d0b4bfaf520577a8e1",
+    "packages/desktop/apps/desktop/assets/icon-dev/32x32.png": "ae95cb3fbcebf751a219ee136e4132e4fb2425b7cde240567b9db11c6fc9bc0e",
+    "packages/desktop/apps/desktop/assets/icon-dev/64x64.png": "c39667724233a702c5ee457dc2a4fe0e47675bb853380a6afa84be7442bfb36d",
+    "packages/desktop/apps/desktop/assets/icon-dev/art-512.png": "8950c037534c4a3e6eea97e2ea59218a3417732ea2b414f746f7e585da6513e2",
+    "packages/desktop/apps/desktop/assets/icon-dev/icon-1024.png": "718a701c864a3dd14051b86c5b353f3fe3929e948ae66bf9e120a0061676c84e",
+    "packages/desktop/apps/desktop/assets/icon-dev/icon.icns": "c7d896c683309cfd91c064ee94b14143932cb0a1285f239ed9c2bb29f4be49f6",
+    "packages/desktop/apps/desktop/assets/icon-dev/icon.ico": "1709aa98966cff8877f44809b8ec515b68dbd93b6ae528821d5a985bbaf0e6ec",
+    "packages/desktop/apps/desktop/assets/icon-dev/icon.png": "8950c037534c4a3e6eea97e2ea59218a3417732ea2b414f746f7e585da6513e2",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/128.png": "3c7271f538eac38e26c6cab890426af3e95de6a16c0e556047968fdca1ad0eda",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/16.png": "f92e0f07fcefaa6015d6021b3da2569a83bab9b22173b36400f190cd69c60ea8",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/22.png": "b34cddf9ca2d5eed8325492bd53c34de38911fa890eb97a72783654e439ce078",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/24.png": "d9425d37db8864a9eb380dbb1f09064566dee9f30f7a9df44363dc5a2a867dd7",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/256.png": "6dcdf086b275873a7a829b17904a3c235102af2d3a7974d0b4bfaf520577a8e1",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/32.png": "ae95cb3fbcebf751a219ee136e4132e4fb2425b7cde240567b9db11c6fc9bc0e",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/48.png": "d40924edd3598dec54e07903a3cdaabae32ac84ee5c4fc54ca55d385d48f8a2a",
+    "packages/desktop/apps/desktop/assets/icon-dev/linux/64.png": "c39667724233a702c5ee457dc2a4fe0e47675bb853380a6afa84be7442bfb36d",
+    "packages/desktop/apps/desktop/assets/icon-prod/128x128.png": "3c7271f538eac38e26c6cab890426af3e95de6a16c0e556047968fdca1ad0eda",
+    "packages/desktop/apps/desktop/assets/icon-prod/128x128@2x.png": "6dcdf086b275873a7a829b17904a3c235102af2d3a7974d0b4bfaf520577a8e1",
+    "packages/desktop/apps/desktop/assets/icon-prod/32x32.png": "ae95cb3fbcebf751a219ee136e4132e4fb2425b7cde240567b9db11c6fc9bc0e",
+    "packages/desktop/apps/desktop/assets/icon-prod/64x64.png": "c39667724233a702c5ee457dc2a4fe0e47675bb853380a6afa84be7442bfb36d",
+    "packages/desktop/apps/desktop/assets/icon-prod/art-512.png": "8950c037534c4a3e6eea97e2ea59218a3417732ea2b414f746f7e585da6513e2",
+    "packages/desktop/apps/desktop/assets/icon-prod/icon.icns": "c7d896c683309cfd91c064ee94b14143932cb0a1285f239ed9c2bb29f4be49f6",
+    "packages/desktop/apps/desktop/assets/icon-prod/icon.ico": "1709aa98966cff8877f44809b8ec515b68dbd93b6ae528821d5a985bbaf0e6ec",
+    "packages/desktop/apps/desktop/assets/icon-prod/icon.icon/Assets/icon.png": "718a701c864a3dd14051b86c5b353f3fe3929e948ae66bf9e120a0061676c84e",
+    "packages/desktop/apps/desktop/assets/icon-prod/icon.png": "8950c037534c4a3e6eea97e2ea59218a3417732ea2b414f746f7e585da6513e2",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/128.png": "3c7271f538eac38e26c6cab890426af3e95de6a16c0e556047968fdca1ad0eda",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/16.png": "f92e0f07fcefaa6015d6021b3da2569a83bab9b22173b36400f190cd69c60ea8",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/22.png": "b34cddf9ca2d5eed8325492bd53c34de38911fa890eb97a72783654e439ce078",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/24.png": "d9425d37db8864a9eb380dbb1f09064566dee9f30f7a9df44363dc5a2a867dd7",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/256.png": "6dcdf086b275873a7a829b17904a3c235102af2d3a7974d0b4bfaf520577a8e1",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/32.png": "ae95cb3fbcebf751a219ee136e4132e4fb2425b7cde240567b9db11c6fc9bc0e",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/48.png": "d40924edd3598dec54e07903a3cdaabae32ac84ee5c4fc54ca55d385d48f8a2a",
+    "packages/desktop/apps/desktop/assets/icon-prod/linux/64.png": "c39667724233a702c5ee457dc2a4fe0e47675bb853380a6afa84be7442bfb36d",
+    "packages/desktop/apps/desktop/assets/icon.icns": "c7d896c683309cfd91c064ee94b14143932cb0a1285f239ed9c2bb29f4be49f6",
+    "packages/desktop/apps/desktop/assets/icon.ico": "1709aa98966cff8877f44809b8ec515b68dbd93b6ae528821d5a985bbaf0e6ec",
+    "packages/desktop/apps/desktop/assets/icon/art-512.png": "8950c037534c4a3e6eea97e2ea59218a3417732ea2b414f746f7e585da6513e2",
+    "packages/desktop/apps/desktop/assets/icon/icon-1024.png": "718a701c864a3dd14051b86c5b353f3fe3929e948ae66bf9e120a0061676c84e",
+    "packages/desktop/apps/desktop/assets/icon/linux/128.png": "3c7271f538eac38e26c6cab890426af3e95de6a16c0e556047968fdca1ad0eda",
+    "packages/desktop/apps/desktop/assets/icon/linux/16.png": "f92e0f07fcefaa6015d6021b3da2569a83bab9b22173b36400f190cd69c60ea8",
+    "packages/desktop/apps/desktop/assets/icon/linux/22.png": "b34cddf9ca2d5eed8325492bd53c34de38911fa890eb97a72783654e439ce078",
+    "packages/desktop/apps/desktop/assets/icon/linux/24.png": "d9425d37db8864a9eb380dbb1f09064566dee9f30f7a9df44363dc5a2a867dd7",
+    "packages/desktop/apps/desktop/assets/icon/linux/256.png": "6dcdf086b275873a7a829b17904a3c235102af2d3a7974d0b4bfaf520577a8e1",
+    "packages/desktop/apps/desktop/assets/icon/linux/32.png": "ae95cb3fbcebf751a219ee136e4132e4fb2425b7cde240567b9db11c6fc9bc0e",
+    "packages/desktop/apps/desktop/assets/icon/linux/48.png": "d40924edd3598dec54e07903a3cdaabae32ac84ee5c4fc54ca55d385d48f8a2a",
+    "packages/desktop/apps/desktop/assets/icon/linux/64.png": "c39667724233a702c5ee457dc2a4fe0e47675bb853380a6afa84be7442bfb36d",
     "packages/desktop/apps/desktop/assets/windows/app.manifest": "5ce156a66376c28f478c62720a2785256c4a419075fc33e7cdd1d2f5656ee516",
     "packages/desktop/apps/desktop/build.rs": "5ce93f588c76410a84e9ec9694b4acb301aebd38fc8753b37382478b60a42fb1",
     "packages/desktop/apps/installer/build.rs": "5f6cfa923165ddbbd392f67593084bb6291b07bd1fbcc887e865ed03ed568822",
     "packages/desktop/crates/opencode-i18n/build.rs": "10dfc1f26f8c1e3fe90852423deff1f2c79a0d2b857e22132f08dace9948834d"
+}
+FONT_ASSETS = {
+    "packages/desktop/THIRD_PARTY_NOTICES.md": ["M", "57df1e95676ac573da18c9356c0508b0c483e09f99ede9bb12f1183402dcc9e7"],
+    "packages/desktop/apps/desktop/assets/fonts/Electrolize-Regular.ttf": ["A", "aa81ab9015fc0190bb5e68c50290565c7a4a723ddf32b88774aaff05cdd66bca"],
+    "packages/desktop/apps/desktop/assets/fonts/Tektur.ttf": ["A", "a4c451e5336874811267c2a514efa09bca7bc8cabf32a310f0b44e111eacb933"],
+    "packages/desktop/apps/web/fonts/Electrolize-Regular.woff2": ["A", "085a440680cb72c517d2df082060165646f22ccd0f4fe09c29d19ce6ba4de875"],
+    "packages/desktop/apps/web/fonts/Tektur.woff2": ["A", "69ea1df1104b725fcb2c05fc186711afedf367a95f6d8d5e4054c9d473e4c071"],
 }
 def apply(files):
     for name,data in files.items():
@@ -63,6 +85,10 @@ def apply(files):
         require(delta,"no changes")
         for row in delta:
             state,p=row.split("\t")
+            if p in FONT_ASSETS:
+                require(git("ls-files","-s","--",p).startswith("100644 "),"unexpected font file mode "+p)
+                require([state,sha((Path("up")/p).read_bytes())]==FONT_ASSETS[p],f"unexpected font or notice {p}")
+                continue
             regular=re.fullmatch(r"packages/(?:(?:cli|tui|core|server|plugin|ui|theme|locale|util)/src|desktop/(?:apps|features|crates)/[\w-]+/src)/[\w./-]+\.(?:ts|tsx|rs|css|svg|png|json|md|txt)",p)
             addon=re.fullmatch(r"(?:kryzz/2\.6\.7|packages/desktop/plugins/kryzz-magi)/[\w./-]+",p)
             script=p in {"packages/cli/script/build.ts","packages/desktop/apps/installer/scripts/package.ps1"}
@@ -78,7 +104,7 @@ def apply(files):
     branded=original.replace(key,key.replace(b"'opencode'",b"'kryzz'"))
     require(src.read_bytes() in (original,branded),"unexpected CLI build code")
     stage=Path("up/packages/desktop/apps/installer/scripts/package.ps1")
-    require(sha(stage.read_bytes())=="ea3964e9983363055bf7634f989829c5aabe2870d52d55934a705a0a710800d5","review changes to the native plugin staging block before updating this pin")
+    require(sha(stage.read_bytes())=="aec32f0de23c70811a587a903ded0640f9bcf40caec635c33412ac1cc5a5bea5","review changes to the native plugin staging block before updating this pin")
     src.write_bytes(branded)
     git("add","packages/cli/script/build.ts")
     return git("write-tree")

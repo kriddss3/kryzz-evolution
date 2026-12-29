@@ -1,13 +1,8 @@
 name: Kryzz Windows proof
 on:
-  workflow_dispatch:
-    inputs:
-      manifest_sha256:
-        description: Reviewed SHA-256 of integration/manifest.json
-        required: true
-        type: string
   push:
     branches: [ci/kryzz-windows]
+    paths: [integration/attest.txt]
 permissions:
   contents: read
 concurrency:
@@ -26,7 +21,12 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 jobs:
   review:
-    if: github.repository == 'kriddss3/kryzz-evolution' && github.event.repository.private == false && github.ref == 'refs/heads/ci/kryzz-windows' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Kryzz review ') || startsWith(github.event.head_commit.message, 'Kryzz attest '))
+    if: >-
+      github.repository == 'kriddss3/kryzz-evolution' && github.repository_id == '1515047429' &&
+      github.event.repository.private == false && github.actor_id == '181084927' &&
+      github.actor == 'kriddss3' && github.triggering_actor == github.actor &&
+      github.ref == 'refs/heads/ci/kryzz-windows' &&
+      startsWith(github.event.head_commit.message, 'Kryzz attest ')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
@@ -59,9 +59,12 @@ jobs:
           }
       - id: intent
         env:
-          DISPATCH_MANIFEST: ${{ inputs.manifest_sha256 }}
           TRIGGER_LOGIN: ${{ github.triggering_actor }}
         run: python kryzz-gate/gate.py intent
+      - name: Require owner attestation approval before any build
+        env:
+          APPROVED: ${{ steps.intent.outputs.attest }}
+        run: test "$APPROVED" = true
       - id: review
         env:
           REVIEW: ${{ steps.intent.outputs.manifest }}
@@ -70,7 +73,7 @@ jobs:
         env:
           VERSION: ${{ steps.review.outputs.version }}
           SERIAL: ${{ steps.review.outputs.serial }}
-        run: test "$VERSION" = 1.1.0 && test "$SERIAL" = 3
+        run: test "$VERSION" = 1.2.0 && test "$SERIAL" = 4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: reviewed-${{ github.run_attempt }}
@@ -133,7 +136,12 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          sparse-checkout: kryzz-ci
+          sparse-checkout: |
+            kryzz-ci
+            kryzz-stable
+      - name: Check Windows shell exit handling before compiling
+        shell: powershell
+        run: ./kryzz-ci/check-exit.ps1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: reviewed-${{ github.run_attempt }}
