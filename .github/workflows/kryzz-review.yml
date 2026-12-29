@@ -1,0 +1,64 @@
+name: Kryzz source review
+on:
+  push:
+    branches: [ci/kryzz-v12-review]
+permissions:
+  contents: read
+concurrency:
+  group: kryzz-v12-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    if: >-
+      github.repository == 'kriddss3/kryzz-evolution' && github.repository_id == '1515047429' &&
+      github.event.repository.private == false && github.actor_id == '181084927' &&
+      github.actor == 'kriddss3' && github.triggering_actor == github.actor &&
+      github.ref == 'refs/heads/ci/kryzz-v12-review' &&
+      startsWith(github.event.head_commit.message, 'Kryzz review ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            kryzz-ci
+            integration
+      - name: Match the exact manifest, source and version
+        shell: python3 {0}
+        run: |
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+          raw=Path('integration/manifest.json').read_bytes()
+          digest=hashlib.sha256(raw).hexdigest()
+          doc=json.loads(raw)
+          event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+          subject='Kryzz review '+digest
+          if (event['head_commit']['message'].rstrip('\n')!=subject or
+              subprocess.check_output(['git','show','-s','--format=%B','HEAD']).decode().rstrip('\n')!=subject or
+              subprocess.check_output(['git','rev-parse','HEAD']).decode().strip()!=os.environ['GITHUB_SHA'] or
+              (doc['version'],doc['serial'])!=('1.2.0','4')):
+              raise ValueError('Review requires exact subject, SHA and version 1.2.0 serial 4')
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              print('REVIEW='+digest,file=out)
+      - name: Reconstruct the reviewed tree without compiling
+        id: tree
+        run: python3 kryzz-ci/prepare.py review
+      - name: Report review identity only
+        env:
+          TREE: ${{ steps.tree.outputs.tree }}
+        run: |
+          echo "Review only. Commit $GITHUB_SHA manifest $REVIEW tree $TREE" >> "$GITHUB_STEP_SUMMARY"
+  windows-shell:
+    needs: source
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            kryzz-ci
+            kryzz-stable
+      - shell: powershell
+        run: ./kryzz-ci/check-exit.ps1
