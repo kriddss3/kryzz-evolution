@@ -27,7 +27,7 @@ foreach($name in 'opencode-desktop.exe','opencode-desktop.dll','opencode-cli.exe
   }finally{$file.Dispose()}
 }
 if(!(Test-Path "$stage/LICENSE-opencode") -or !(Test-Path "$stage/THIRD_PARTY_NOTICES.md")){throw 'Missing notices'}
-foreach($rel in 'learning/index.js','catalog/index.js','workflows/index.js','magi/tui.tsx','knowledge/index.js','gamekit/tui.js','knowledge/tui.js','knowledge/desktop/init.js','catalog/tui.js','catalog/desktop/init.js','learning/tui.js','workflows/tui.js','swarm/index.js','swarm/tui.js','swarm/run.mjs','swarm/handoff.mjs','swarm/roles.mjs','learning/notes.mjs','knowledge/graph.mjs','knowledge/lessons.mjs','magi/lesson.tsx','magi/tree.tsx','magi/branches.mjs','completion/index.js','completion/predict.mjs','completion/service.mjs','completion/settings.mjs'){
+foreach($rel in 'learning/index.js','catalog/index.js','workflows/index.js','magi/tui.tsx','knowledge/index.js','gamekit/tui.js','knowledge/tui.js','knowledge/desktop/init.js','catalog/tui.js','catalog/desktop/init.js','learning/tui.js','workflows/tui.js','swarm/index.js','swarm/tui.js','swarm/run.mjs','swarm/handoff.mjs','swarm/roles.mjs','learning/notes.mjs','learning/global.mjs','knowledge/broad.mjs','knowledge/practice-adapters.mjs','knowledge/practice-signals.mjs','knowledge/practice-store.mjs','knowledge/reflect.mjs','knowledge/graph.mjs','knowledge/global.mjs','knowledge/lessons.mjs','magi/lesson.tsx','magi/tree.tsx','magi/branches.mjs','completion/index.js','completion/predict.mjs','completion/service.mjs','completion/settings.mjs'){
   if(!(Test-Path -LiteralPath "$stage/kryzz/2.6.7/kryzz-$rel" -PathType Leaf)){throw "Missing plugin $rel"}
 }
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,"$work/pair.zip")

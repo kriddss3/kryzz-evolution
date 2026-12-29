@@ -73,7 +73,7 @@ jobs:
         env:
           VERSION: ${{ steps.review.outputs.version }}
           SERIAL: ${{ steps.review.outputs.serial }}
-        run: test "$VERSION" = 1.2.0 && test "$SERIAL" = 4
+        run: test "$VERSION" = 1.3.0 && test "$SERIAL" = 6
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: reviewed-${{ github.run_attempt }}
