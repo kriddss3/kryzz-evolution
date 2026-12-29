@@ -1,10 +1,12 @@
 # Kryzz Evolution
 
-**[One-command Windows CLI + desktop install (preview)](INSTALL.md)**
+**[One-command Windows CLI + desktop install (stable)](INSTALL.md)** · **[Latest verified release](https://github.com/kriddss3/kryzz-evolution/releases/latest)**
 
-**[Rust.5 Windows pre-release one-command startup test](OWNER-TEST.md)** (does not replace the installed version).
+Current stable: **1.2.0**. Install the CLI and desktop together and update with `kryzz update`. The stable release source is maintained on the reviewed release branch; the source and examples below describe historical development prototypes, not the stable Windows installer.
 
 A local coding workbench that remembers useful changes. Freeze the source you want to change, ask a coding agent for a patch and check the result against requirements you own. A lesson becomes active only after a paired comparison and approval. Later requests retrieve relevant approved guidance. Model weights stay unchanged.
+
+## Historical 0.4 source prototype
 
 **Version 0.4.0** supports small browser apps made of JavaScript modules, HTML, CSS and JSON, plus a bounded Python function workflow. The repository includes original synthetic examples. There are no runtime package dependencies, credentials, background jobs or automatic pushes.
 
@@ -36,9 +38,9 @@ py -3 -m kryzz -p studio app panel
 
 These are configuration commands. Use your actual local model id. To launch the engine after preparing the plan and Docker runtime below, explicitly choose `py -3 -m kryzz -p studio app cycle plan --out round1 --allow-live --max-calls 1`. Review the resulting `round1/review/candidate.diff` and receipt. The critic and reviewer can each run on a different provider. The verifier stays independent.
 
-## Terminal and desktop
+## Historical prototype terminal and desktop
 
-Run `kryzz` for the terminal. With the compatible Rust companion installed, `kryzz desktop --check` verifies its location and reads the optional version marker. Use `kryzz desktop` to open it. See [desktop compatibility](docs/DESKTOP.md) before using the launcher. The native binary and installer are separate from this CLI release.
+For the historical prototype, run `kryzz` for the terminal. With the compatible Rust companion installed, `kryzz desktop --check` verifies its location and reads the optional version marker. Use `kryzz desktop` to open it. See [desktop compatibility](docs/DESKTOP.md) before using the launcher. The native binary and installer are separate from this CLI release.
 
 ## Choose a provider
 
